@@ -1,0 +1,3929 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Efecto Doppler</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;0,900;1,400&family=DM+Mono:wght@300;400;500&family=Cabinet+Grotesk:wght@300;400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --night:    #080b12;
+  --deep:     #0d1120;
+  --surface:  #111827;
+  --surface2: #16202e;
+  --border:   rgba(255,255,255,0.06);
+  --border2:  rgba(255,255,255,0.12);
+  --lime:     #b8ff35;
+  --lime-d:   #8fd420;
+  --lime-glow: rgba(184,255,53,0.18);
+  --cyan:     #35d4ff;
+  --cyan-glow: rgba(53,212,255,0.15);
+  --rose:     #ff3578;
+  --rose-glow: rgba(255,53,120,0.15);
+  --amber:    #ffd235;
+  --amber-glow: rgba(255,210,53,0.15);
+  --text:     #eef1f8;
+  --text-dim: #5a6478;
+  --text-mid: #9aa5b8;
+  --font-display: "Playfair Display", serif;
+  --font-mono:    "DM Mono", monospace;
+  --font-body:    "Cabinet Grotesk", sans-serif;
+}
+*, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+html { scroll-behavior: smooth; }
+body {
+  font-family: var(--font-body);
+  background: var(--night);
+  color: var(--text);
+  overflow-x: hidden;
+  line-height: 1.6;
+}
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: var(--deep); }
+::-webkit-scrollbar-thumb { background: var(--lime-d); border-radius: 4px; }
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 512 512' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");
+  pointer-events: none;
+  z-index: 1000;
+  opacity: 0.6;
+}
+
+/* ════════ PORTADA ════════ */
+#cover {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  overflow: hidden;
+  padding: 4rem 2rem;
+}
+.cover-grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(53,212,255,0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(53,212,255,0.03) 1px, transparent 1px);
+  background-size: 60px 60px;
+}
+.cover-glow {
+  position: absolute;
+  width: 700px; height: 700px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(53,212,255,0.05) 0%, transparent 70%);
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.cover-content {
+  position: relative;
+  z-index: 2;
+  text-align: center;
+  max-width: 880px;
+}
+.cover-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.28em;
+  color: var(--cyan);
+  text-transform: uppercase;
+  margin-bottom: 2.5rem;
+  opacity: 0;
+  animation: riseUp 0.9s 0.1s cubic-bezier(0.16,1,0.3,1) forwards;
+}
+.cover-title {
+  font-family: var(--font-display);
+  font-size: clamp(3.5rem, 9vw, 7rem);
+  font-weight: 900;
+  line-height: 0.95;
+  letter-spacing: -0.02em;
+  margin-bottom: 2rem;
+  opacity: 0;
+  animation: riseUp 0.9s 0.25s cubic-bezier(0.16,1,0.3,1) forwards;
+}
+.cover-title em {
+  font-style: italic;
+  background: linear-gradient(135deg, var(--cyan) 0%, var(--rose) 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+.cover-subtitle {
+  font-size: 1.05rem;
+  color: var(--text-mid);
+  max-width: 520px;
+  margin: 0 auto 4rem;
+  line-height: 1.7;
+  opacity: 0;
+  animation: riseUp 0.9s 0.4s cubic-bezier(0.16,1,0.3,1) forwards;
+}
+.folder-card {
+  display: inline-block;
+  position: relative;
+  opacity: 0;
+  animation: riseUp 0.9s 0.55s cubic-bezier(0.16,1,0.3,1) forwards;
+}
+.folder-tab {
+  position: absolute;
+  top: -1px; left: 28px;
+  width: 90px; height: 14px;
+  background: var(--surface2);
+  border: 1px solid var(--border2);
+  border-bottom: none;
+  border-radius: 8px 8px 0 0;
+  display: flex; align-items: center; justify-content: center;
+}
+.folder-tab::after { content: "📁"; font-size: 0.65rem; }
+.folder-body {
+  background: var(--surface2);
+  border: 1px solid var(--border2);
+  border-radius: 0 12px 12px 12px;
+  padding: 2rem 2.8rem;
+  text-align: left;
+  min-width: 340px;
+  box-shadow: 0 0 60px rgba(53,212,255,0.06), 0 32px 80px rgba(0,0,0,0.6);
+  position: relative;
+  overflow: hidden;
+}
+.folder-body::before {
+  content: "";
+  position: absolute;
+  top: 0; left: 0;
+  width: 3px; height: 100%;
+  background: linear-gradient(180deg, var(--cyan), var(--rose));
+}
+.folder-label {
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  letter-spacing: 0.22em;
+  color: var(--cyan);
+  text-transform: uppercase;
+  margin-bottom: 1.4rem;
+  padding-left: 0.8rem;
+}
+.folder-member {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.7rem 0.8rem;
+  border-radius: 8px;
+  margin-bottom: 0.4rem;
+  transition: background 0.2s;
+}
+.folder-member:hover { background: rgba(255,255,255,0.04); }
+.member-index { font-family: var(--font-mono); font-size: 0.6rem; color: var(--text-dim); min-width: 20px; }
+.member-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.md1 { background: var(--cyan); box-shadow: 0 0 8px var(--cyan); }
+.md2 { background: var(--rose); box-shadow: 0 0 8px var(--rose); }
+.md3 { background: var(--amber); box-shadow: 0 0 8px var(--amber); }
+.member-name { font-size: 1rem; font-weight: 500; letter-spacing: 0.01em; }
+
+#coverWaveCanvas {
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  width: 100%; height: 160px;
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+/* NAV DOTS */
+.nav-dots {
+  position: fixed;
+  right: 2rem; top: 50%;
+  transform: translateY(-50%);
+  display: flex; flex-direction: column; gap: 0.6rem;
+  z-index: 500;
+}
+.nav-dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--text-dim);
+  cursor: pointer;
+  transition: all 0.3s;
+}
+.nav-dot.active {
+  background: var(--cyan);
+  box-shadow: 0 0 8px var(--cyan);
+  transform: scale(1.4);
+}
+
+/* ════════ SECTION ════════ */
+.section {
+  padding: 6rem 2rem;
+  max-width: 1060px;
+  margin: 0 auto;
+  position: relative;
+}
+.section-divider {
+  width: 100%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--border2), transparent);
+}
+.sec-head {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2rem;
+  align-items: start;
+  margin-bottom: 3.5rem;
+}
+.sec-num {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.2em;
+  color: var(--cyan);
+  margin-top: 0.9rem;
+  white-space: nowrap;
+}
+.sec-title {
+  font-family: var(--font-display);
+  font-size: clamp(1.9rem, 4vw, 3rem);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+.sec-title .hl-lime  { color: var(--lime); }
+.sec-title .hl-cyan  { color: var(--cyan); }
+.sec-title .hl-rose  { color: var(--rose); }
+.sec-title .hl-amber { color: var(--amber); }
+
+/* CARDS */
+.cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 1.2rem;
+  margin-bottom: 3rem;
+}
+.ccard {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 1.6rem;
+  transition: transform 0.3s cubic-bezier(0.16,1,0.3,1), border-color 0.3s, box-shadow 0.3s;
+  position: relative;
+  overflow: hidden;
+}
+.ccard::after {
+  content: "";
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+  border-radius: 14px 14px 0 0;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+.ccard:hover { transform: translateY(-5px); }
+.ccard:hover::after { opacity: 1; }
+.ccard.lime-accent  { border-color: rgba(184,255,53,0.14); }
+.ccard.lime-accent:hover  { border-color: rgba(184,255,53,0.35); box-shadow: 0 12px 50px rgba(184,255,53,0.1); }
+.ccard.lime-accent::after  { background: var(--lime); }
+.ccard.cyan-accent  { border-color: rgba(53,212,255,0.14); }
+.ccard.cyan-accent:hover  { border-color: rgba(53,212,255,0.35); box-shadow: 0 12px 50px rgba(53,212,255,0.1); }
+.ccard.cyan-accent::after  { background: var(--cyan); }
+.ccard.rose-accent  { border-color: rgba(255,53,120,0.14); }
+.ccard.rose-accent:hover  { border-color: rgba(255,53,120,0.35); box-shadow: 0 12px 50px rgba(255,53,120,0.1); }
+.ccard.rose-accent::after  { background: var(--rose); }
+.ccard.amber-accent { border-color: rgba(255,210,53,0.14); }
+.ccard.amber-accent:hover { border-color: rgba(255,210,53,0.35); box-shadow: 0 12px 50px rgba(255,210,53,0.1); }
+.ccard.amber-accent::after { background: var(--amber); }
+.ccard-icon { font-size: 1.8rem; margin-bottom: 0.9rem; }
+.ccard-title {
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  margin-bottom: 0.7rem;
+}
+.lime-accent  .ccard-title { color: var(--lime); }
+.cyan-accent  .ccard-title { color: var(--cyan); }
+.rose-accent  .ccard-title { color: var(--rose); }
+.amber-accent .ccard-title { color: var(--amber); }
+.ccard-body { font-size: 0.9rem; color: var(--text-mid); line-height: 1.7; }
+.ccard-body strong { color: var(--text); }
+
+/* CHIPS */
+.chips-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 1rem;
+  margin-bottom: 3rem;
+}
+.chip-block {
+  background: linear-gradient(135deg, var(--surface2), var(--surface));
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 1.4rem;
+  display: flex; gap: 1rem; align-items: flex-start;
+}
+.chip-icon { font-size: 1.4rem; flex-shrink: 0; margin-top: 0.1rem; }
+.chip-text { font-size: 0.87rem; color: var(--text-mid); line-height: 1.6; }
+.chip-text strong { color: var(--text); display: block; margin-bottom: 0.25rem; }
+
+/* SIM BOX */
+.sim-box {
+  background: var(--surface);
+  border: 1px solid var(--border2);
+  border-radius: 18px;
+  overflow: hidden;
+  margin-bottom: 3rem;
+  box-shadow: 0 20px 80px rgba(0,0,0,0.5);
+}
+.sim-topbar {
+  background: var(--surface2);
+  border-bottom: 1px solid var(--border);
+  padding: 0.9rem 1.4rem;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.sim-tag {
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+.sim-tag.lime  { color: var(--lime); }
+.sim-tag.cyan  { color: var(--cyan); }
+.sim-tag.rose  { color: var(--rose); }
+.sim-tag.amber { color: var(--amber); }
+.sim-dots { display: flex; gap: 6px; }
+.sdot { width: 10px; height: 10px; border-radius: 50%; }
+.sdot.r { background: #ff5f57; }
+.sdot.y { background: #febc2e; }
+.sdot.g { background: #28c840; }
+.sim-body { padding: 1.8rem; }
+canvas { display: block; border-radius: 8px; }
+
+/* CONTROLS */
+.ctrl-bar {
+  display: flex; flex-wrap: wrap; gap: 1.6rem; align-items: flex-end; margin-top: 1.2rem;
+}
+.ctrl-grp { display: flex; flex-direction: column; gap: 0.4rem; min-width: 130px; }
+.ctrl-label {
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  letter-spacing: 0.12em;
+  color: var(--text-dim);
+  text-transform: uppercase;
+}
+.ctrl-val { font-family: var(--font-mono); font-size: 0.85rem; color: var(--cyan); }
+input[type=range] {
+  -webkit-appearance: none;
+  width: 100%; height: 3px;
+  border-radius: 3px;
+  background: rgba(255,255,255,0.08);
+  outline: none; cursor: pointer;
+}
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px; height: 14px;
+  border-radius: 50%;
+  background: var(--cyan);
+  box-shadow: 0 0 8px var(--cyan);
+  cursor: pointer;
+  transition: transform 0.2s;
+}
+input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.3); }
+.btn {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.1em;
+  padding: 0.55rem 1.2rem;
+  border-radius: 8px;
+  border: 1px solid;
+  cursor: pointer;
+  transition: all 0.2s;
+  text-transform: uppercase;
+}
+.btn-cyan { background: var(--cyan); border-color: var(--cyan); color: #060a0f; }
+.btn-cyan:hover { box-shadow: 0 0 24px var(--cyan-glow); transform: translateY(-1px); }
+.btn-ghost { background: transparent; border-color: var(--border2); color: var(--text-mid); }
+.btn-ghost:hover { border-color: var(--lime); color: var(--lime); }
+
+/* FORMULA */
+.formula-section {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 2.2rem;
+  margin-bottom: 3rem;
+  position: relative;
+  overflow: hidden;
+}
+.formula-section::before {
+  content: "f′";
+  position: absolute;
+  right: 1.5rem; top: 50%;
+  transform: translateY(-50%);
+  font-family: var(--font-display);
+  font-size: 8rem;
+  color: rgba(255,255,255,0.025);
+  pointer-events: none;
+}
+.formula-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 1.6rem;
+}
+.formula-name {
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  letter-spacing: 0.14em;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  margin-bottom: 0.5rem;
+}
+.formula-eq {
+  font-family: var(--font-mono);
+  font-size: 1.05rem;
+  color: var(--amber);
+  line-height: 1.5;
+  margin-bottom: 0.3rem;
+}
+.formula-desc { font-size: 0.78rem; color: var(--text-dim); line-height: 1.5; }
+
+/* TIMELINE */
+.timeline {
+  position: relative;
+  padding-left: 2.5rem;
+  margin-bottom: 3rem;
+}
+.timeline::before {
+  content: "";
+  position: absolute;
+  left: 0.45rem; top: 0.5rem; bottom: 0.5rem;
+  width: 1px;
+  background: linear-gradient(to bottom, var(--cyan), var(--rose));
+}
+.tl-item { position: relative; margin-bottom: 2rem; }
+.tl-dot {
+  position: absolute;
+  left: -2.06rem; top: 0.35rem;
+  width: 10px; height: 10px;
+  border-radius: 50%;
+  border: 1px solid var(--night);
+}
+.tl-year {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.16em;
+  margin-bottom: 0.3rem;
+}
+.tl-text { font-size: 0.9rem; color: var(--text-mid); line-height: 1.6; }
+.tl-text strong { color: var(--text); }
+
+/* GLOSSARY */
+.glossary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 1rem;
+  margin-bottom: 3rem;
+}
+.gloss-item {
+  background: var(--surface);
+  border-left: 3px solid var(--amber);
+  border-radius: 0 10px 10px 0;
+  padding: 1.1rem 1.3rem;
+  transition: background 0.2s;
+}
+.gloss-item:hover { background: var(--surface2); }
+.gloss-term {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--amber);
+  margin-bottom: 0.4rem;
+}
+.gloss-def { font-size: 0.86rem; color: var(--text-mid); line-height: 1.55; }
+
+/* QUIZ */
+.quiz-container {
+  background: var(--surface);
+  border: 1px solid var(--border2);
+  border-radius: 18px;
+  padding: 2.4rem;
+  margin-bottom: 3rem;
+}
+.quiz-q {
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+  font-style: italic;
+  margin-bottom: 1.6rem;
+  line-height: 1.4;
+}
+.quiz-opts { display: flex; flex-direction: column; gap: 0.7rem; margin-bottom: 1.5rem; }
+.quiz-opt {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 0.85rem 1.2rem;
+  cursor: pointer;
+  font-size: 0.92rem;
+  transition: all 0.2s;
+  display: flex; align-items: center; gap: 0.8rem;
+  text-align: left;
+  color: var(--text);
+  font-family: var(--font-body);
+}
+.quiz-opt:hover { border-color: rgba(53,212,255,0.35); background: rgba(53,212,255,0.05); }
+.quiz-opt.correct { border-color: var(--lime); background: rgba(184,255,53,0.08); color: var(--lime); }
+.quiz-opt.wrong   { border-color: var(--rose); background: rgba(255,53,120,0.08);  color: var(--rose); }
+.opt-badge {
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  width: 22px; height: 22px;
+  border-radius: 6px;
+  background: rgba(255,255,255,0.05);
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+.quiz-fb {
+  padding: 0.9rem 1.2rem;
+  border-radius: 10px;
+  font-size: 0.88rem;
+  display: none;
+}
+.quiz-fb.show { display: block; }
+.quiz-fb.ok   { background: rgba(184,255,53,0.08); border: 1px solid rgba(184,255,53,0.2); color: var(--lime); }
+.quiz-fb.fail { background: rgba(255,53,120,0.08); border: 1px solid rgba(255,53,120,0.2); color: var(--rose); }
+
+/* STAT ROW */
+.stat-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 1rem;
+  margin-bottom: 3rem;
+}
+.stat-block {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 1.3rem;
+  text-align: center;
+}
+.stat-val {
+  font-family: var(--font-mono);
+  font-size: 2rem;
+  font-weight: 500;
+  line-height: 1;
+  margin-bottom: 0.4rem;
+}
+.stat-label {
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  letter-spacing: 0.14em;
+  color: var(--text-dim);
+  text-transform: uppercase;
+}
+
+/* TAG BADGE */
+.tag-badge {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  padding: 0.3rem 0.8rem;
+  border-radius: 999px;
+  border: 1px solid;
+  margin-bottom: 1rem;
+}
+.tb-lime  { color: var(--lime);  border-color: rgba(184,255,53,0.3);  background: rgba(184,255,53,0.06); }
+.tb-cyan  { color: var(--cyan);  border-color: rgba(53,212,255,0.3);  background: rgba(53,212,255,0.06); }
+.tb-rose  { color: var(--rose);  border-color: rgba(255,53,120,0.3);  background: rgba(255,53,120,0.06); }
+.tb-amber { color: var(--amber); border-color: rgba(255,210,53,0.3);  background: rgba(255,210,53,0.06); }
+
+/* SPEED BAR */
+.speed-vis { display: flex; align-items: center; gap: 0.6rem; font-family: var(--font-mono); font-size: 0.7rem; color: var(--text-dim); }
+.speed-bar { width: 80px; height: 3px; background: rgba(255,255,255,0.07); border-radius: 3px; overflow: hidden; }
+.speed-fill { height: 100%; background: linear-gradient(90deg, var(--cyan), var(--rose)); border-radius: 3px; transition: width 0.3s; }
+
+/* IFRAME */
+.iframe-sim-wrap {
+  background: var(--surface);
+  border: 1px solid var(--border2);
+  border-radius: 18px;
+  overflow: hidden;
+  margin-bottom: 3rem;
+  box-shadow: 0 20px 80px rgba(0,0,0,0.5);
+}
+.iframe-sim-wrap iframe {
+  width: 100%;
+  height: 680px;
+  border: none;
+  display: block;
+}
+
+/* MACH CANVAS SIM */
+.mach-wrap {
+  background: rgba(0,0,0,0.35);
+  border: 1px solid rgba(255,255,255,0.05);
+  border-radius: 8px;
+  width: 100%;
+}
+
+/* FOOTER */
+footer {
+  text-align: center;
+  padding: 5rem 2rem 3rem;
+  border-top: 1px solid var(--border);
+  color: var(--text-dim);
+  font-size: 0.85rem;
+}
+footer strong { color: var(--cyan); font-family: var(--font-mono); }
+
+/* REVEAL */
+.reveal { opacity: 0; transform: translateY(28px); transition: opacity 0.75s ease, transform 0.75s ease; }
+.reveal.visible { opacity: 1; transform: translateY(0); }
+
+@keyframes riseUp {
+  from { opacity: 0; transform: translateY(30px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes pulse {
+  0%, 100% { opacity: 0.5; }
+  50%       { opacity: 1; }
+}
+</style>
+</head>
+<body>
+
+<!-- NAV DOTS -->
+<nav class="nav-dots" id="navDots">
+  <div class="nav-dot active"  onclick="scrollToSection(0)" title="Portada"></div>
+  <div class="nav-dot"         onclick="scrollToSection(1)" title="¿Qué es?"></div>
+  <div class="nav-dot"         onclick="scrollToSection(2)" title="Simulación Ondas"></div>
+  <div class="nav-dot"         onclick="scrollToSection(3)" title="Fórmulas"></div>
+  <div class="nav-dot"         onclick="scrollToSection(4)" title="Mach"></div>
+  <div class="nav-dot"         onclick="scrollToSection(5)" title="Doppler Studio"></div>
+  <div class="nav-dot"         onclick="scrollToSection(6)" title="Aplicaciones"></div>
+  <div class="nav-dot"         onclick="scrollToSection(7)" title="Quiz"></div>
+  <div class="nav-dot"         onclick="scrollToSection(8)" title="Glosario"></div>
+  <div class="nav-dot"         onclick="scrollToSection(9)" title="Tabla de Fórmulas"></div>
+</nav>
+
+<!-- ════════════════ PORTADA ════════════════ -->
+<section id="s0">
+  <div id="cover">
+    <div class="cover-grid"></div>
+    <div class="cover-glow"></div>
+    <div class="cover-content">
+      <p class="cover-eyebrow">Cuadernillo Interactivo · 2025</p>
+      <h1 class="cover-title">Efecto<br><em>Doppler</em></h1>
+      <p class="cover-subtitle">
+        Explora el corrimiento de frecuencia, frentes de onda, número de Mach y el boom sónico a través de simulaciones interactivas y teoría de física.
+      </p>
+      <div class="folder-card">
+        <div class="folder-tab"></div>
+        <div class="folder-body">
+          <p class="folder-label">Integrantes del grupo</p>
+          <div class="folder-member">
+            <span class="member-index">01</span>
+            <span class="member-dot md1"></span>
+            <span class="member-name">Mariana Alzate</span>
+          </div>
+          <div class="folder-member">
+            <span class="member-index">02</span>
+            <span class="member-dot md2"></span>
+            <span class="member-name">Manuela Foronda</span>
+          </div>
+          <div class="folder-member">
+            <span class="member-index">03</span>
+            <span class="member-dot md3"></span>
+            <span class="member-name">Camila Marín</span>
+          </div>
+          <div class="folder-member">
+            <span class="member-index">04</span>
+            <span class="member-dot" style="background:#a78bfa;box-shadow:0 0 8px #a78bfa;width:8px;height:8px;border-radius:50%;flex-shrink:0;"></span>
+            <span class="member-name">Eddier Bohórquez</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <canvas id="coverWaveCanvas"></canvas>
+  </div>
+</section>
+
+<div class="section-divider"></div>
+
+<!-- ════════════════ S1: QUÉ ES ════════════════ -->
+<section id="s1" class="section reveal">
+  <div class="sec-head">
+    <span class="sec-num">01 —</span>
+    <h2 class="sec-title">¿Qué es el <span class="hl-cyan">Efecto Doppler?</span></h2>
+  </div>
+
+  <div class="cards-grid">
+    <div class="ccard cyan-accent">
+      <div class="ccard-icon">〰️</div>
+      <div class="ccard-title">Definición</div>
+      <div class="ccard-body">El Efecto Doppler es el <strong>cambio aparente en la frecuencia</strong> de una onda cuando existe movimiento relativo entre la fuente emisora y el observador. Fue descrito por <strong>Christian Doppler</strong> en 1842.</div>
+    </div>
+    <div class="ccard rose-accent">
+      <div class="ccard-icon">🔴</div>
+      <div class="ccard-title">Redshift</div>
+      <div class="ccard-body">Cuando la fuente <strong>se aleja</strong>, las ondas se estiran y la frecuencia percibida <strong>disminuye</strong>. En óptica produce el corrimiento al rojo. Hubble lo usó para descubrir la expansión del universo.</div>
+    </div>
+    <div class="ccard lime-accent">
+      <div class="ccard-icon">🔵</div>
+      <div class="ccard-title">Blueshift</div>
+      <div class="ccard-body">Cuando la fuente <strong>se acerca</strong>, las ondas se comprimen y la frecuencia percibida <strong>aumenta</strong>. En óptica produce el corrimiento al azul. La galaxia Andrómeda muestra blueshift.</div>
+    </div>
+    <div class="ccard amber-accent">
+      <div class="ccard-icon">💥</div>
+      <div class="ccard-title">Boom Sónico</div>
+      <div class="ccard-body">Cuando la fuente supera la velocidad del sonido (Mach &gt; 1), las ondas se acumulan en un <strong>cono de Mach</strong>. El frente de ese cono es la onda de choque que escuchamos como explosión.</div>
+    </div>
+  </div>
+
+  <div class="stat-row reveal">
+    <div class="stat-block">
+      <div class="stat-val" style="color:var(--cyan)">340</div>
+      <div class="stat-label">m/s — vel. sonido (20°C)</div>
+    </div>
+    <div class="stat-block">
+      <div class="stat-val" style="color:var(--rose)">1842</div>
+      <div class="stat-label">Año — Christian Doppler</div>
+    </div>
+    <div class="stat-block">
+      <div class="stat-val" style="color:var(--lime)">M=1</div>
+      <div class="stat-label">Número de Mach crítico</div>
+    </div>
+    <div class="stat-block">
+      <div class="stat-val" style="color:var(--amber)">f′</div>
+      <div class="stat-label">Frecuencia percibida</div>
+    </div>
+  </div>
+
+  <div class="chips-row reveal">
+    <div class="chip-block">
+      <span class="chip-icon">🕐</span>
+      <div class="chip-text">
+        <strong>1842 — Christian Doppler</strong>
+        Publicó su trabajo describiendo el efecto para la luz de estrellas binarias. En 1845, Buys Ballot lo verificó experimentalmente con músicos en un tren.
+      </div>
+    </div>
+    <div class="chip-block">
+      <span class="chip-icon">🌌</span>
+      <div class="chip-text">
+        <strong>1929 — Edwin Hubble</strong>
+        Usó el Efecto Doppler óptico (redshift de galaxias) para demostrar que el universo se está expandiendo — uno de los descubrimientos más importantes de la ciencia.
+      </div>
+    </div>
+    <div class="chip-block">
+      <span class="chip-icon">🚀</span>
+      <div class="chip-text">
+        <strong>1947 — Barrera del sonido</strong>
+        Chuck Yeager superó Mach 1 en el Bell X-1, generando el primer boom sónico controlado de la historia de la aviación.
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="section-divider"></div>
+
+<!-- ════════════════ S2: SIM ONDAS ════════════════ -->
+<section id="s2" class="section reveal">
+  <div class="sec-head">
+    <span class="sec-num">02 —</span>
+    <h2 class="sec-title">Simulación <span class="hl-lime">Frentes de Onda</span></h2>
+  </div>
+
+  <div class="sim-box">
+    <div class="sim-topbar">
+      <span class="sim-tag lime">SIM_01 · Propagación de Ondas Doppler · Tiempo Real</span>
+      <div class="sim-dots">
+        <div class="sdot r"></div><div class="sdot y"></div><div class="sdot g"></div>
+      </div>
+    </div>
+    <div class="sim-body">
+      <canvas id="dopplerWaveCanvas" width="960" height="240" style="width:100%;max-width:100%;background:rgba(0,0,0,0.35);border:1px solid rgba(255,255,255,0.05);"></canvas>
+
+      <div class="ctrl-bar">
+        <div class="ctrl-grp">
+          <div class="ctrl-label">Velocidad fuente (vₛ)</div>
+          <input type="range" id="vsSlider" min="-340" max="340" value="120" oninput="updateDopplerSim()">
+          <div class="ctrl-val" id="vsVal">120 m/s</div>
+        </div>
+        <div class="ctrl-grp">
+          <div class="ctrl-label">Frecuencia (fₛ)</div>
+          <input type="range" id="fsSlider" min="50" max="800" value="300" oninput="updateDopplerSim()">
+          <div class="ctrl-val" id="fsVal">300 Hz</div>
+        </div>
+        <div class="ctrl-grp">
+          <div class="ctrl-label">Vel. sonido (c)</div>
+          <input type="range" id="cSlider" min="200" max="600" value="340" oninput="updateDopplerSim()">
+          <div class="ctrl-val" id="cVal">340 m/s</div>
+        </div>
+        <div class="ctrl-grp" style="flex-direction:row;align-items:flex-end;gap:0.6rem;min-width:auto;">
+          <button class="btn btn-cyan" id="pauseBtn" onclick="toggleDopplerPause()">⏸ Pausar</button>
+          <button class="btn btn-ghost" onclick="resetDopplerSim()">↺ Reset</button>
+        </div>
+      </div>
+
+      <div style="display:flex;gap:2rem;flex-wrap:wrap;margin-top:1rem;padding-top:1rem;border-top:1px solid var(--border);">
+        <div>
+          <div style="font-family:var(--font-mono);font-size:0.55rem;color:var(--text-dim);letter-spacing:0.14em;text-transform:uppercase;">Frec. Percibida f′</div>
+          <div style="font-family:var(--font-mono);font-size:1.2rem;color:var(--cyan);" id="fpLive">— Hz</div>
+        </div>
+        <div>
+          <div style="font-family:var(--font-mono);font-size:0.55rem;color:var(--text-dim);letter-spacing:0.14em;text-transform:uppercase;">Número de Mach</div>
+          <div style="font-family:var(--font-mono);font-size:1.2rem;color:var(--amber);" id="machLive">0.00</div>
+        </div>
+        <div>
+          <div style="font-family:var(--font-mono);font-size:0.55rem;color:var(--text-dim);letter-spacing:0.14em;text-transform:uppercase;">Corrimiento</div>
+          <div style="font-family:var(--font-mono);font-size:1.2rem;color:var(--rose);" id="shiftLive">—</div>
+        </div>
+        <div>
+          <div style="font-family:var(--font-mono);font-size:0.55rem;color:var(--text-dim);letter-spacing:0.14em;text-transform:uppercase;">Long. de onda λ₀</div>
+          <div style="font-family:var(--font-mono);font-size:1.2rem;color:var(--lime);" id="lambdaLive">— m</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Superposición de ondas componentes -->
+  <div class="sim-box reveal">
+    <div class="sim-topbar">
+      <span class="sim-tag cyan">SIM_02 · Compresión y Estiramiento de Frentes de Onda</span>
+      <div class="sim-dots">
+        <div class="sdot r"></div><div class="sdot y"></div><div class="sdot g"></div>
+      </div>
+    </div>
+    <div class="sim-body">
+      <div style="font-family:var(--font-mono);font-size:0.58rem;color:var(--lime);letter-spacing:0.14em;text-transform:uppercase;margin-bottom:0.4rem;">→ Lado adelante (blueshift — ondas comprimidas)</div>
+      <canvas id="frontWave" width="960" height="70" style="width:100%;background:rgba(184,255,53,0.03);border:1px solid rgba(184,255,53,0.1);border-radius:7px;"></canvas>
+
+      <div style="font-family:var(--font-mono);font-size:0.58rem;color:var(--rose);letter-spacing:0.14em;text-transform:uppercase;margin:0.8rem 0 0.4rem;">← Lado atrás (redshift — ondas estiradas)</div>
+      <canvas id="backWave" width="960" height="70" style="width:100%;background:rgba(255,53,120,0.03);border:1px solid rgba(255,53,120,0.1);border-radius:7px;"></canvas>
+
+      <div class="ctrl-bar" style="margin-top:1rem;">
+        <div class="ctrl-grp">
+          <div class="ctrl-label">Velocidad fuente</div>
+          <input type="range" id="compVsSlider" min="0" max="300" value="100" oninput="updateCompSim()">
+          <div class="ctrl-val" id="compVsVal">100 m/s</div>
+        </div>
+        <div class="ctrl-grp">
+          <div class="ctrl-label">Frecuencia</div>
+          <input type="range" id="compFsSlider" min="100" max="600" value="300" oninput="updateCompSim()">
+          <div class="ctrl-val" id="compFsVal">300 Hz</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:2rem;flex-wrap:wrap;margin-top:1rem;padding-top:1rem;border-top:1px solid var(--border);">
+        <div>
+          <div style="font-family:var(--font-mono);font-size:0.55rem;color:var(--text-dim);letter-spacing:0.14em;text-transform:uppercase;">f′ (adelante)</div>
+          <div style="font-family:var(--font-mono);font-size:1.1rem;color:var(--lime);" id="fFront">— Hz</div>
+        </div>
+        <div>
+          <div style="font-family:var(--font-mono);font-size:0.55rem;color:var(--text-dim);letter-spacing:0.14em;text-transform:uppercase;">f′ (atrás)</div>
+          <div style="font-family:var(--font-mono);font-size:1.1rem;color:var(--rose);" id="fBack">— Hz</div>
+        </div>
+        <div>
+          <div style="font-family:var(--font-mono);font-size:0.55rem;color:var(--text-dim);letter-spacing:0.14em;text-transform:uppercase;">Δf total</div>
+          <div style="font-family:var(--font-mono);font-size:1.1rem;color:var(--amber);" id="fDelta">— Hz</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="section-divider"></div>
+
+<!-- ════════════════ S3: FÓRMULAS ════════════════ -->
+<section id="s3" class="section reveal">
+  <div class="sec-head">
+    <span class="sec-num">03 —</span>
+    <h2 class="sec-title">Modelo <span class="hl-amber">Matemático</span></h2>
+  </div>
+
+  <div class="formula-section">
+    <div class="formula-grid">
+      <div>
+        <div class="formula-name">Ecuación general del Doppler</div>
+        <div class="formula-eq">f′ = fₛ · (c ± vₒ) / (c ∓ vₛ)</div>
+        <div class="formula-desc">Signos superiores cuando se acercan, inferiores cuando se alejan</div>
+      </div>
+      <div>
+        <div class="formula-name">Solo fuente en movimiento</div>
+        <div class="formula-eq">f′ = fₛ · c / (c − vₛ)</div>
+        <div class="formula-desc">Observador estático, fuente se acerca (+vₛ)</div>
+      </div>
+      <div>
+        <div class="formula-name">Número de Mach</div>
+        <div class="formula-eq">M = vₛ / c</div>
+        <div class="formula-desc">M &lt; 1 subsónico · M = 1 sónico · M &gt; 1 supersónico</div>
+      </div>
+      <div>
+        <div class="formula-name">Longitud de onda comprimida</div>
+        <div class="formula-eq">λ′ = (c − vₛ) / fₛ</div>
+        <div class="formula-desc">En el frente de la fuente en movimiento</div>
+      </div>
+      <div>
+        <div class="formula-name">Longitud de onda estirada</div>
+        <div class="formula-eq">λ′ = (c + vₛ) / fₛ</div>
+        <div class="formula-desc">Detrás de la fuente en movimiento</div>
+      </div>
+      <div>
+        <div class="formula-name">Ángulo del cono de Mach</div>
+        <div class="formula-eq">sin θ = c / vₛ = 1/M</div>
+        <div class="formula-desc">Semiángulo del cono sónico cuando M ≥ 1</div>
+      </div>
+      <div>
+        <div class="formula-name">Longitud de onda base</div>
+        <div class="formula-eq">λ₀ = c / fₛ</div>
+        <div class="formula-desc">Fuente y observador en reposo</div>
+      </div>
+      <div>
+        <div class="formula-name">Período de la señal</div>
+        <div class="formula-eq">T = 1 / f</div>
+        <div class="formula-desc">Tiempo entre frentes de onda consecutivos</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Calculadora interactiva -->
+  <div class="sim-box reveal">
+    <div class="sim-topbar">
+      <span class="sim-tag amber">CALC_01 · Calculadora Doppler Interactiva</span>
+      <div class="sim-dots">
+        <div class="sdot r"></div><div class="sdot y"></div><div class="sdot g"></div>
+      </div>
+    </div>
+    <div class="sim-body">
+      <div class="ctrl-bar">
+        <div class="ctrl-grp">
+          <div class="ctrl-label">fₛ — Frecuencia fuente (Hz)</div>
+          <input type="range" id="calcFs" min="20" max="2000" value="440" oninput="updateCalc()">
+          <div class="ctrl-val" id="calcFsV">440 Hz</div>
+        </div>
+        <div class="ctrl-grp">
+          <div class="ctrl-label">vₛ — Velocidad fuente (m/s)</div>
+          <input type="range" id="calcVs" min="-340" max="680" value="0" oninput="updateCalc()">
+          <div class="ctrl-val" id="calcVsV">0 m/s</div>
+        </div>
+        <div class="ctrl-grp">
+          <div class="ctrl-label">vₒ — Velocidad observador (m/s)</div>
+          <input type="range" id="calcVo" min="-200" max="200" value="0" oninput="updateCalc()">
+          <div class="ctrl-val" id="calcVoV">0 m/s</div>
+        </div>
+        <div class="ctrl-grp">
+          <div class="ctrl-label">c — Vel. sonido (m/s)</div>
+          <input type="range" id="calcC" min="200" max="600" value="340" oninput="updateCalc()">
+          <div class="ctrl-val" id="calcCV">340 m/s</div>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:1rem;margin-top:1.5rem;padding-top:1.5rem;border-top:1px solid var(--border);">
+        <div class="stat-block">
+          <div class="stat-val" style="color:var(--cyan);font-size:1.6rem;" id="calcFpOut">440</div>
+          <div class="stat-label">f′ percibida (Hz)</div>
+        </div>
+        <div class="stat-block">
+          <div class="stat-val" style="color:var(--amber);font-size:1.6rem;" id="calcMachOut">0.00</div>
+          <div class="stat-label">Mach</div>
+        </div>
+        <div class="stat-block">
+          <div class="stat-val" style="color:var(--lime);font-size:1.6rem;" id="calcLambdaOut">0.77</div>
+          <div class="stat-label">λ₀ (m)</div>
+        </div>
+        <div class="stat-block">
+          <div class="stat-val" style="color:var(--rose);font-size:1.4rem;" id="calcShiftOut">—</div>
+          <div class="stat-label">Corrimiento</div>
+        </div>
+      </div>
+      <div style="margin-top:1rem;padding:1rem;background:rgba(255,255,255,0.03);border-radius:10px;border:1px solid var(--border);">
+        <div style="font-family:var(--font-mono);font-size:0.6rem;color:var(--text-dim);letter-spacing:0.14em;text-transform:uppercase;margin-bottom:0.5rem;">Sustitución en la fórmula</div>
+        <div style="font-family:var(--font-mono);font-size:0.88rem;color:var(--amber);" id="calcFormula">f′ = 440 · (340 + 0) / (340 − 0) = 440 Hz</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="section-divider"></div>
+
+<!-- ════════════════ S4: MACH ════════════════ -->
+<section id="s4" class="section reveal">
+  <div class="sec-head">
+    <span class="sec-num">04 —</span>
+    <h2 class="sec-title">Número de <span class="hl-rose">Mach</span> y Cono Sónico</h2>
+  </div>
+
+  <div class="chips-row reveal">
+    <div class="chip-block">
+      <span class="chip-icon">🟢</span>
+      <div class="chip-text"><strong>Subsónico M &lt; 1</strong>Las ondas se propagan por delante de la fuente. El observador delantero escucha mayor frecuencia y el trasero menor.</div>
+    </div>
+    <div class="chip-block">
+      <span class="chip-icon">🟡</span>
+      <div class="chip-text"><strong>Transónico M ≈ 1</strong>La fuente viaja a la velocidad del sonido. Las ondas se acumulan en el frente formando una barrera de presión extrema.</div>
+    </div>
+    <div class="chip-block">
+      <span class="chip-icon">🔴</span>
+      <div class="chip-text"><strong>Supersónico M &gt; 1</strong>Se forma el cono de Mach. Ángulo: sin θ = 1/M. El boom sónico es la onda de choque percibida por el observador.</div>
+    </div>
+  </div>
+
+  <div class="sim-box">
+    <div class="sim-topbar">
+      <span class="sim-tag rose">SIM_03 · Cono de Mach — Animación en Tiempo Real</span>
+      <div class="sim-dots">
+        <div class="sdot r"></div><div class="sdot y"></div><div class="sdot g"></div>
+      </div>
+    </div>
+    <div class="sim-body">
+      <canvas id="machCanvas" width="960" height="280" class="mach-wrap" style="width:100%;max-width:100%;"></canvas>
+
+      <div class="ctrl-bar">
+        <div class="ctrl-grp">
+          <div class="ctrl-label">Velocidad fuente (vₛ)</div>
+          <input type="range" id="machVs" min="0" max="1200" value="200" oninput="updateMachSim()">
+          <div class="ctrl-val" id="machVsVal">200 m/s</div>
+        </div>
+        <div class="ctrl-grp">
+          <div class="ctrl-label">Vel. sonido (c)</div>
+          <input type="range" id="machC" min="150" max="600" value="340" oninput="updateMachSim()">
+          <div class="ctrl-val" id="machCVal">340 m/s</div>
+        </div>
+        <div class="ctrl-grp" style="justify-content:flex-end;">
+          <div class="ctrl-label">&nbsp;</div>
+          <div style="font-family:var(--font-mono);font-size:1.8rem;font-weight:500;" id="machDisplay" style="color:var(--amber)">M = 0.59</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="section-divider"></div>
+
+<!-- ════════════════ S5: DOPPLER STUDIO ════════════════ -->
+<section id="s5" class="section reveal">
+  <div class="sec-head">
+    <span class="sec-num">05 —</span>
+    <h2 class="sec-title">Doppler <span class="hl-cyan">Studio Pro</span></h2>
+  </div>
+
+  <div class="chips-row reveal" style="margin-bottom:2rem;">
+    <div class="chip-block">
+      <span class="chip-icon">📡</span>
+      <div class="chip-text"><strong>Radar en tiempo real</strong>Visualiza los frentes de onda circulares emitidos por la fuente en movimiento. Puedes arrastrar el observador 👂 directamente sobre el canvas.</div>
+    </div>
+    <div class="chip-block">
+      <span class="chip-icon">🔊</span>
+      <div class="chip-text"><strong>Audio interactivo</strong>Escucha la frecuencia percibida en tiempo real. El sonido cambia a medida que ajustas la velocidad de la fuente — activa con el botón ▶.</div>
+    </div>
+    <div class="chip-block">
+      <span class="chip-icon">📊</span>
+      <div class="chip-text"><strong>Telemetría completa</strong>Mach, corrimiento Doppler (blueshift/redshift/boom sónico), longitud de onda base y frecuencia percibida actualizados cuadro por cuadro.</div>
+    </div>
+  </div>
+
+  <div class="iframe-sim-wrap">
+    <div class="sim-topbar">
+      <span class="sim-tag cyan">SIM_04 · Doppler Studio Pro · Simulador Completo con Audio</span>
+      <div class="sim-dots">
+        <div class="sdot r"></div><div class="sdot y"></div><div class="sdot g"></div>
+      </div>
+    </div>
+    <iframe id="dopplerFrame" srcdoc="&lt;!DOCTYPE html&gt;
+&lt;html lang=&quot;es&quot;&gt;
+&lt;head&gt;
+&lt;meta charset=&quot;UTF-8&quot;&gt;
+&lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1.0&quot;&gt;
+&lt;title&gt;Doppler Studio Pro&lt;/title&gt;
+&lt;script src=&quot;https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js&quot;&gt;&lt;/script&gt;
+&lt;link href=&quot;https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&amp;family=Space+Mono:ital,wght@0,400;0,700;1,400&amp;family=Inter:wght@300;400;500;600&amp;display=swap&quot; rel=&quot;stylesheet&quot;&gt;
+&lt;style&gt;
+:root {
+  --bg: #0a0d14;
+  --bg2: #111620;
+  --bg3: #1a2035;
+  --panel: #12182b;
+  --border: #1e2d4a;
+  --accent: #00d4ff;
+  --accent2: #7c3aed;
+  --accent3: #f59e0b;
+  --green: #10b981;
+  --red: #ef4444;
+  --text: #e2e8f0;
+  --text2: #94a3b8;
+  --text3: #475569;
+  --radar-green: #00ff88;
+  --radar-glow: rgba(0,255,136,0.15);
+  --grid: rgba(0,212,255,0.08);
+  --shadow: 0 8px 32px rgba(0,0,0,0.6);
+  --glow: 0 0 20px rgba(0,212,255,0.3);
+}
+.light {
+  --bg: #f0f4f8;
+  --bg2: #ffffff;
+  --bg3: #e8edf5;
+  --panel: #ffffff;
+  --border: #cbd5e1;
+  --accent: #0077cc;
+  --accent2: #6d28d9;
+  --accent3: #d97706;
+  --green: #059669;
+  --red: #dc2626;
+  --text: #1e293b;
+  --text2: #475569;
+  --text3: #94a3b8;
+  --radar-green: #006633;
+  --radar-glow: rgba(0,102,51,0.1);
+  --grid: rgba(0,100,200,0.08);
+  --shadow: 0 8px 32px rgba(0,0,0,0.15);
+  --glow: 0 0 20px rgba(0,119,204,0.2);
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body {
+  font-family: &#x27;Inter&#x27;, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  overflow: hidden;
+  transition: all 0.4s ease;
+}
+/* HEADER */
+header {
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+  padding: 0 20px;
+  height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: relative;
+  z-index: 100;
+  box-shadow: var(--shadow);
+}
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.logo-icon {
+  width: 32px; height: 32px;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 16px;
+}
+.logo-text {
+  font-family: &#x27;Orbitron&#x27;, monospace;
+  font-weight: 900;
+  font-size: 16px;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+.logo-version {
+  font-size: 10px;
+  color: var(--text3);
+  font-family: &#x27;Space Mono&#x27;, monospace;
+  margin-left: 4px;
+}
+.header-nav {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.nav-btn {
+  display: flex; align-items: center; gap: 6px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text2);
+  cursor: pointer;
+  font-size: 12px;
+  font-family: &#x27;Inter&#x27;, sans-serif;
+  transition: all 0.2s;
+}
+.nav-btn:hover { background: var(--bg3); border-color: var(--border); color: var(--text); }
+.nav-btn.active { background: rgba(0,212,255,0.1); border-color: var(--accent); color: var(--accent); }
+.sep { width: 1px; height: 24px; background: var(--border); margin: 0 4px; }
+
+/* LAYOUT */
+.app {
+  display: grid;
+  grid-template-columns: 280px 1fr 280px;
+  height: calc(100vh - 52px);
+}
+
+/* LEFT PANEL */
+.left-panel {
+  background: var(--panel);
+  border-right: 1px solid var(--border);
+  overflow-y: auto;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.left-panel::-webkit-scrollbar { width: 4px; }
+.left-panel::-webkit-scrollbar-track { background: transparent; }
+.left-panel::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+.panel-section {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px;
+}
+.section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+.section-title {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  color: var(--text2);
+  text-transform: uppercase;
+  display: flex; align-items: center; gap: 6px;
+}
+.live-badge {
+  background: linear-gradient(135deg, #ef4444, #f97316);
+  color: white;
+  font-size: 9px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 20px;
+  letter-spacing: 0.05em;
+  animation: pulse 2s infinite;
+}
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.7} }
+
+.source-types {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.source-btn {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 10px 4px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg2);
+  cursor: pointer;
+  transition: all 0.2s;
+  color: var(--text2);
+  font-size: 10px;
+  font-family: &#x27;Inter&#x27;, sans-serif;
+}
+.source-btn:hover { border-color: var(--accent); color: var(--accent); }
+.source-btn.selected { border-color: var(--accent); background: rgba(0,212,255,0.1); color: var(--accent); }
+.source-btn span { font-size: 20px; }
+
+.param-row {
+  margin-bottom: 12px;
+}
+.param-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
+.param-name {
+  font-size: 12px;
+  color: var(--text2);
+}
+.param-name sub { font-size: 9px; }
+.param-value {
+  font-family: &#x27;Space Mono&#x27;, monospace;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent);
+}
+.param-value.green { color: var(--green); }
+.param-value.purple { color: #a78bfa; }
+.param-value.yellow { color: var(--accent3); }
+
+input[type=range] {
+  width: 100%;
+  height: 4px;
+  border-radius: 4px;
+  -webkit-appearance: none;
+  background: var(--border);
+  outline: none;
+  cursor: pointer;
+}
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px; height: 16px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 8px var(--accent);
+  cursor: pointer;
+}
+.range-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 9px;
+  color: var(--text3);
+  margin-top: 3px;
+}
+
+.freq-display {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 14px;
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.freq-icon { font-size: 20px; }
+.freq-label { font-size: 9px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.1em; }
+.freq-val {
+  font-family: &#x27;Orbitron&#x27;, monospace;
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.vol-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.vol-icon { font-size: 16px; cursor: pointer; }
+.vol-pct {
+  font-family: &#x27;Space Mono&#x27;, monospace;
+  font-size: 11px;
+  color: var(--accent3);
+  min-width: 35px;
+  text-align: right;
+}
+
+/* MAIN CANVAS */
+.main-area {
+  position: relative;
+  background: var(--bg);
+  overflow: hidden;
+}
+#radarCanvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* ZOOM CONTROLS */
+.zoom-controls {
+  position: absolute;
+  right: 16px;
+  bottom: 60px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.zoom-btn {
+  width: 36px; height: 36px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--text);
+  font-size: 18px;
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: all 0.2s;
+}
+.zoom-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--bg3); }
+
+/* OBSERVER */
+.observer-display {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px 20px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-shadow: var(--shadow);
+}
+.obs-label { font-size: 10px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.1em; }
+.obs-val {
+  font-family: &#x27;Orbitron&#x27;, monospace;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+/* RIGHT PANEL */
+.right-panel {
+  background: var(--panel);
+  border-left: 1px solid var(--border);
+  overflow-y: auto;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.right-panel::-webkit-scrollbar { width: 4px; }
+.right-panel::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+.telemetry-card {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px;
+}
+.tel-label { font-size: 9px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.12em; margin-bottom: 6px; }
+.tel-val {
+  font-family: &#x27;Orbitron&#x27;, monospace;
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--text);
+}
+.tel-unit { font-size: 12px; color: var(--text3); margin-left: 4px; }
+
+.tel-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.math-card {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px;
+}
+.math-formula {
+  background: var(--bg);
+  border-radius: 8px;
+  padding: 16px;
+  text-align: center;
+  font-family: &#x27;Space Mono&#x27;, monospace;
+  font-size: 14px;
+  color: var(--accent);
+  margin: 8px 0;
+  letter-spacing: 0.02em;
+  line-height: 1.8;
+}
+
+.shift-bar-container {
+  margin-top: 8px;
+}
+.shift-label {
+  font-family: &#x27;Orbitron&#x27;, monospace;
+  font-size: 26px;
+  font-weight: 900;
+  text-align: center;
+  margin-bottom: 8px;
+}
+.shift-bar {
+  height: 12px;
+  border-radius: 6px;
+  background: var(--border);
+  position: relative;
+  overflow: visible;
+}
+.shift-fill {
+  position: absolute;
+  top: 0; bottom: 0;
+  border-radius: 6px;
+  transition: all 0.3s;
+}
+.shift-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 9px;
+  color: var(--text3);
+  margin-top: 4px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+/* FORMULA TABLE */
+.formula-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+  margin-top: 8px;
+}
+.formula-table th {
+  background: var(--bg);
+  color: var(--accent);
+  padding: 6px 8px;
+  text-align: left;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  border-bottom: 1px solid var(--border);
+}
+.formula-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text2);
+  font-family: &#x27;Space Mono&#x27;, monospace;
+  font-size: 10px;
+  vertical-align: middle;
+}
+.formula-table tr:last-child td { border-bottom: none; }
+.formula-table tr:hover td { background: var(--bg3); color: var(--text); }
+
+/* CHATBOT */
+.chat-overlay {
+  position: fixed;
+  bottom: 80px;
+  right: 20px;
+  width: 360px;
+  height: 500px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  display: flex;
+  flex-direction: column;
+  box-shadow: var(--shadow), var(--glow);
+  z-index: 1000;
+  transform: translateY(20px);
+  opacity: 0;
+  pointer-events: none;
+  transition: all 0.3s cubic-bezier(0.34,1.56,0.64,1);
+}
+.chat-overlay.open {
+  transform: translateY(0);
+  opacity: 1;
+  pointer-events: all;
+}
+.chat-header {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.chat-title {
+  font-family: &#x27;Orbitron&#x27;, monospace;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent);
+  display: flex; align-items: center; gap: 8px;
+}
+.chat-status {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: var(--green);
+  animation: pulse 2s infinite;
+}
+.chat-close {
+  background: none;
+  border: none;
+  color: var(--text3);
+  cursor: pointer;
+  font-size: 18px;
+  line-height: 1;
+  padding: 2px;
+}
+.chat-close:hover { color: var(--text); }
+.chat-messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.chat-messages::-webkit-scrollbar { width: 3px; }
+.chat-messages::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+.msg {
+  max-width: 85%;
+  padding: 10px 13px;
+  border-radius: 12px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.msg.bot {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-top-left-radius: 4px;
+  align-self: flex-start;
+  color: var(--text);
+}
+.msg.user {
+  background: linear-gradient(135deg, var(--accent2), var(--accent));
+  color: white;
+  border-bottom-right-radius: 4px;
+  align-self: flex-end;
+}
+.msg-time { font-size: 9px; color: var(--text3); margin-top: 3px; }
+.chat-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 8px 14px 0;
+}
+.sug-btn {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  color: var(--text2);
+  font-size: 10px;
+  padding: 4px 10px;
+  border-radius: 20px;
+  cursor: pointer;
+  transition: all 0.2s;
+  font-family: &#x27;Inter&#x27;, sans-serif;
+}
+.sug-btn:hover { border-color: var(--accent); color: var(--accent); }
+.chat-input-row {
+  padding: 12px 14px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.chat-input {
+  flex: 1;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 8px 12px;
+  color: var(--text);
+  font-size: 12px;
+  font-family: &#x27;Inter&#x27;, sans-serif;
+  outline: none;
+  transition: border-color 0.2s;
+}
+.chat-input:focus { border-color: var(--accent); }
+.chat-send {
+  background: linear-gradient(135deg, var(--accent2), var(--accent));
+  border: none;
+  border-radius: 10px;
+  padding: 8px 12px;
+  color: white;
+  cursor: pointer;
+  font-size: 14px;
+  transition: opacity 0.2s;
+}
+.chat-send:hover { opacity: 0.85; }
+
+/* FAB CHAT */
+.fab-chat {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  width: 52px; height: 52px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--accent2), var(--accent));
+  border: none;
+  color: white;
+  font-size: 22px;
+  cursor: pointer;
+  box-shadow: 0 4px 20px rgba(0,212,255,0.4);
+  z-index: 1001;
+  display: flex; align-items: center; justify-content: center;
+  transition: transform 0.3s;
+}
+.fab-chat:hover { transform: scale(1.1); }
+
+/* POSTITS */
+.postit-container {
+  position: absolute;
+  top: 0; left: 0; right: 0; bottom: 0;
+  pointer-events: none;
+  z-index: 50;
+}
+.postit {
+  position: absolute;
+  width: 170px;
+  background: #fef3c7;
+  border-radius: 4px;
+  padding: 12px;
+  box-shadow: 4px 4px 12px rgba(0,0,0,0.3);
+  cursor: move;
+  pointer-events: all;
+  transform: rotate(-2deg);
+  transition: box-shadow 0.2s;
+}
+.postit:nth-child(2) { transform: rotate(1.5deg); background: #dbeafe; }
+.postit:nth-child(3) { transform: rotate(-1deg); background: #d1fae5; }
+.postit:hover { box-shadow: 6px 6px 20px rgba(0,0,0,0.4); z-index: 51; }
+.postit-header {
+  font-size: 10px;
+  font-weight: 700;
+  color: #92400e;
+  margin-bottom: 5px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.postit:nth-child(2) .postit-header { color: #1e40af; }
+.postit:nth-child(3) .postit-header { color: #065f46; }
+.postit-text { font-size: 11px; color: #44403c; line-height: 1.5; font-family: &#x27;Space Mono&#x27;, monospace; }
+.postit:nth-child(2) .postit-text { color: #1e3a8a; }
+.postit:nth-child(3) .postit-text { color: #064e3b; }
+.postit-close {
+  position: absolute;
+  top: 6px; right: 6px;
+  background: none;
+  border: none;
+  font-size: 12px;
+  cursor: pointer;
+  color: #6b7280;
+  line-height: 1;
+}
+
+/* INFO MODAL */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.7);
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s;
+  backdrop-filter: blur(4px);
+}
+.modal-overlay.open { opacity: 1; pointer-events: all; }
+.modal {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 30px;
+  max-width: 600px;
+  width: 90%;
+  max-height: 80vh;
+  overflow-y: auto;
+  box-shadow: var(--shadow), 0 0 60px rgba(0,212,255,0.15);
+  transform: scale(0.9);
+  transition: transform 0.3s;
+}
+.modal-overlay.open .modal { transform: scale(1); }
+.modal-title {
+  font-family: &#x27;Orbitron&#x27;, monospace;
+  font-size: 20px;
+  font-weight: 900;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  margin-bottom: 20px;
+}
+.modal-body { color: var(--text2); line-height: 1.7; font-size: 13px; }
+.modal-body h3 { color: var(--accent); margin: 16px 0 8px; font-size: 14px; }
+.modal-body p { margin-bottom: 10px; }
+.modal-close {
+  margin-top: 20px;
+  width: 100%;
+  padding: 12px;
+  background: linear-gradient(135deg, var(--accent2), var(--accent));
+  border: none;
+  border-radius: 10px;
+  color: white;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.modal-section-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+.modal-tab {
+  padding: 6px 14px;
+  border-radius: 20px;
+  border: 1px solid var(--border);
+  background: var(--bg3);
+  color: var(--text2);
+  cursor: pointer;
+  font-size: 11px;
+  transition: all 0.2s;
+}
+.modal-tab.active { background: rgba(0,212,255,0.15); border-color: var(--accent); color: var(--accent); }
+.tab-content { display: none; }
+.tab-content.active { display: block; }
+
+/* STATUS BAR */
+.status-bar {
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  height: 30px;
+  background: var(--panel);
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  padding: 0 16px;
+  gap: 16px;
+  font-size: 10px;
+  color: var(--text3);
+  font-family: &#x27;Space Mono&#x27;, monospace;
+  z-index: 10;
+}
+.status-dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--green);
+  animation: pulse 2s infinite;
+}
+
+/* TOAST */
+.toast {
+  position: fixed;
+  bottom: 80px;
+  left: 50%;
+  transform: translateX(-50%) translateY(20px);
+  background: var(--panel);
+  border: 1px solid var(--accent);
+  border-radius: 12px;
+  padding: 10px 20px;
+  font-size: 13px;
+  color: var(--accent);
+  box-shadow: 0 4px 24px rgba(0,212,255,0.25);
+  z-index: 3000;
+  opacity: 0;
+  transition: all 0.3s;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* REC BADGE */
+.rec-badge {
+  position: fixed;
+  top: 62px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(239,68,68,0.92);
+  color: white;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 5px 14px;
+  border-radius: 20px;
+  z-index: 3000;
+  display: none;
+  align-items: center;
+  gap: 6px;
+  letter-spacing: 0.08em;
+  font-family: &#x27;Space Mono&#x27;, monospace;
+}
+.rec-badge.on { display: flex; }
+.rec-dot { width: 8px; height: 8px; border-radius: 50%; background: white; animation: pulse 1s infinite; }
+
+/* TYPING INDICATOR */
+.typing-dots {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  padding: 10px 13px;
+}
+.typing-dots span {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: bounce 1.2s infinite;
+}
+.typing-dots span:nth-child(2) { animation-delay: 0.2s; }
+.typing-dots span:nth-child(3) { animation-delay: 0.4s; }
+@keyframes bounce { 0%,80%,100%{transform:translateY(0)} 40%{transform:translateY(-6px)} }
+&lt;/style&gt;
+&lt;/head&gt;
+&lt;body class=&quot;dark&quot; id=&quot;appBody&quot;&gt;
+
+&lt;header&gt;
+  &lt;div class=&quot;logo&quot;&gt;
+    &lt;div class=&quot;logo-icon&quot;&gt;〜&lt;/div&gt;
+    &lt;span class=&quot;logo-text&quot;&gt;Doppler Studio&lt;/span&gt;
+    &lt;span class=&quot;logo-version&quot;&gt;v3.0&lt;/span&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;header-nav&quot;&gt;
+    &lt;button class=&quot;nav-btn&quot; onclick=&quot;openModal(&#x27;info&#x27;)&quot;&gt;📖 Teoría&lt;/button&gt;
+    &lt;button class=&quot;nav-btn&quot; onclick=&quot;openModal(&#x27;formulas&#x27;)&quot;&gt;∑ Fórmulas&lt;/button&gt;
+    &lt;button class=&quot;nav-btn active&quot; onclick=&quot;toggleView()&quot;&gt;📡 Radar&lt;/button&gt;
+    &lt;div class=&quot;sep&quot;&gt;&lt;/div&gt;
+    &lt;button class=&quot;nav-btn&quot; onclick=&quot;takeScreenshot()&quot;&gt;📷 Captura&lt;/button&gt;
+    &lt;button class=&quot;nav-btn&quot; onclick=&quot;exportPDF()&quot;&gt;⬇ PDF&lt;/button&gt;
+    &lt;div class=&quot;sep&quot;&gt;&lt;/div&gt;
+    &lt;button class=&quot;nav-btn&quot; onclick=&quot;shareLink()&quot; id=&quot;shareBtn&quot;&gt;🔗 Compartir&lt;/button&gt;
+    &lt;button class=&quot;nav-btn&quot; onclick=&quot;toggleRecord()&quot; id=&quot;recordBtn&quot;&gt;⏺ Grabar&lt;/button&gt;
+    &lt;div class=&quot;sep&quot;&gt;&lt;/div&gt;
+    &lt;button class=&quot;nav-btn&quot; onclick=&quot;togglePostits()&quot;&gt;📌 Post-its&lt;/button&gt;
+    &lt;button class=&quot;nav-btn&quot; onclick=&quot;toggleTheme()&quot; id=&quot;themeBtn&quot;&gt;☀ Claro&lt;/button&gt;
+  &lt;/div&gt;
+&lt;/header&gt;
+
+&lt;div class=&quot;app&quot;&gt;
+  &lt;!-- LEFT PANEL --&gt;
+  &lt;div class=&quot;left-panel&quot;&gt;
+    &lt;div class=&quot;panel-section&quot;&gt;
+      &lt;div class=&quot;section-header&quot;&gt;
+        &lt;span class=&quot;section-title&quot;&gt;⚙ Parámetros&lt;/span&gt;
+        &lt;span class=&quot;live-badge&quot;&gt;LIVE&lt;/span&gt;
+      &lt;/div&gt;
+
+      &lt;p style=&quot;font-size:10px;color:var(--text3);margin-bottom:8px;text-transform:uppercase;letter-spacing:0.1em;&quot;&gt;Emisor de ondas&lt;/p&gt;
+      &lt;div class=&quot;source-types&quot;&gt;
+        &lt;button class=&quot;source-btn selected&quot; onclick=&quot;setSource(&#x27;puntual&#x27;,this)&quot;&gt;&lt;span&gt;📍&lt;/span&gt;Puntual&lt;/button&gt;
+        &lt;button class=&quot;source-btn&quot; onclick=&quot;setSource(&#x27;coche&#x27;,this)&quot;&gt;&lt;span&gt;🚗&lt;/span&gt;Coche&lt;/button&gt;
+        &lt;button class=&quot;source-btn&quot; onclick=&quot;setSource(&#x27;jet&#x27;,this)&quot;&gt;&lt;span&gt;✈&lt;/span&gt;Jet&lt;/button&gt;
+      &lt;/div&gt;
+
+      &lt;div class=&quot;param-row&quot;&gt;
+        &lt;div class=&quot;param-label&quot;&gt;
+          &lt;span class=&quot;param-name&quot;&gt;Velocidad Fuente (v&lt;sub&gt;s&lt;/sub&gt;)&lt;/span&gt;
+          &lt;span class=&quot;param-value&quot; id=&quot;vsDisplay&quot;&gt;0 m/s&lt;/span&gt;
+        &lt;/div&gt;
+        &lt;input type=&quot;range&quot; id=&quot;vsSlider&quot; min=&quot;-680&quot; max=&quot;680&quot; value=&quot;0&quot; oninput=&quot;updateVs(this.value)&quot;&gt;
+        &lt;div class=&quot;range-labels&quot;&gt;&lt;span&gt;-2 Mach&lt;/span&gt;&lt;span&gt;Reposo&lt;/span&gt;&lt;span&gt;2 Mach&lt;/span&gt;&lt;/div&gt;
+      &lt;/div&gt;
+
+      &lt;div class=&quot;param-row&quot;&gt;
+        &lt;div class=&quot;param-label&quot;&gt;
+          &lt;span class=&quot;param-name&quot;&gt;Frecuencia Fuente (f&lt;sub&gt;s&lt;/sub&gt;)&lt;/span&gt;
+          &lt;span class=&quot;param-value purple&quot; id=&quot;fsDisplay&quot;&gt;440 Hz&lt;/span&gt;
+        &lt;/div&gt;
+        &lt;input type=&quot;range&quot; id=&quot;fsSlider&quot; min=&quot;20&quot; max=&quot;2000&quot; value=&quot;440&quot; oninput=&quot;updateFs(this.value)&quot;&gt;
+        &lt;div class=&quot;range-labels&quot;&gt;&lt;span&gt;20 Hz&lt;/span&gt;&lt;span&gt;440 Hz&lt;/span&gt;&lt;span&gt;2000 Hz&lt;/span&gt;&lt;/div&gt;
+      &lt;/div&gt;
+
+      &lt;div class=&quot;param-row&quot;&gt;
+        &lt;div class=&quot;param-label&quot;&gt;
+          &lt;span class=&quot;param-name&quot;&gt;Vel. Sonido (c)&lt;/span&gt;
+          &lt;span class=&quot;param-value green&quot; id=&quot;cDisplay&quot;&gt;340 m/s&lt;/span&gt;
+        &lt;/div&gt;
+        &lt;input type=&quot;range&quot; id=&quot;cSlider&quot; min=&quot;100&quot; max=&quot;1500&quot; value=&quot;340&quot; oninput=&quot;updateC(this.value)&quot;&gt;
+        &lt;div class=&quot;range-labels&quot;&gt;&lt;span&gt;100&lt;/span&gt;&lt;span&gt;340&lt;/span&gt;&lt;span&gt;1500 m/s&lt;/span&gt;&lt;/div&gt;
+      &lt;/div&gt;
+
+      &lt;div class=&quot;param-row&quot;&gt;
+        &lt;div class=&quot;param-label&quot;&gt;
+          &lt;span class=&quot;param-name&quot;&gt;Posición Observador (x)&lt;/span&gt;
+          &lt;span class=&quot;param-value yellow&quot; id=&quot;obsXDisplay&quot;&gt;200 m&lt;/span&gt;
+        &lt;/div&gt;
+        &lt;input type=&quot;range&quot; id=&quot;obsXSlider&quot; min=&quot;-300&quot; max=&quot;300&quot; value=&quot;200&quot; oninput=&quot;updateObsX(this.value)&quot;&gt;
+        &lt;div class=&quot;range-labels&quot;&gt;&lt;span&gt;-300&lt;/span&gt;&lt;span&gt;0&lt;/span&gt;&lt;span&gt;300 m&lt;/span&gt;&lt;/div&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+
+    &lt;div class=&quot;panel-section&quot;&gt;
+      &lt;div class=&quot;section-title&quot; style=&quot;margin-bottom:12px;&quot;&gt;🎧 Frecuencia Percibida&lt;/div&gt;
+      &lt;div class=&quot;freq-display&quot;&gt;
+        &lt;div class=&quot;freq-icon&quot;&gt;👂&lt;/div&gt;
+        &lt;div&gt;
+          &lt;div class=&quot;freq-label&quot;&gt;Frecuencia percibida&lt;/div&gt;
+          &lt;div class=&quot;freq-val&quot; id=&quot;fpDisplay&quot;&gt;440&lt;/div&gt;
+          &lt;div style=&quot;font-size:10px;color:var(--text3);&quot;&gt;Hz&lt;/div&gt;
+        &lt;/div&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+
+    &lt;div class=&quot;panel-section&quot; style=&quot;padding:16px;&quot;&gt;
+      &lt;div class=&quot;section-title&quot; style=&quot;margin-bottom:14px;&quot;&gt;🔊 Control de Sonido&lt;/div&gt;
+
+      &lt;!-- BIG PLAY BUTTON --&gt;
+      &lt;div style=&quot;display:flex;justify-content:center;margin-bottom:16px;&quot;&gt;
+        &lt;button id=&quot;audioBigBtn&quot; onclick=&quot;toggleAudio()&quot; style=&quot;
+          width:72px;height:72px;border-radius:50%;
+          border:3px solid var(--border);
+          background:var(--bg2);
+          color:var(--text3);
+          font-size:28px;
+          cursor:pointer;
+          display:flex;align-items:center;justify-content:center;
+          transition:all 0.25s cubic-bezier(0.34,1.56,0.64,1);
+          box-shadow:0 4px 16px rgba(0,0,0,0.3);
+          position:relative;
+        &quot;&gt;▶&lt;/button&gt;
+      &lt;/div&gt;
+      &lt;div style=&quot;text-align:center;font-size:10px;color:var(--text3);margin-bottom:16px;letter-spacing:0.1em;text-transform:uppercase;&quot; id=&quot;audioStatusLabel&quot;&gt;Toca para activar el sonido&lt;/div&gt;
+
+      &lt;!-- PHONE-STYLE VOLUME --&gt;
+      &lt;div style=&quot;background:var(--bg);border-radius:16px;padding:14px 16px;border:1px solid var(--border);&quot;&gt;
+        &lt;div style=&quot;display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;&quot;&gt;
+          &lt;span style=&quot;font-size:18px;cursor:pointer;&quot; id=&quot;volIconPhone&quot; onclick=&quot;toggleMute()&quot;&gt;🔈&lt;/span&gt;
+          &lt;span style=&quot;font-family:&#x27;Orbitron&#x27;,monospace;font-size:14px;font-weight:700;color:var(--accent);&quot; id=&quot;volPctPhone&quot;&gt;60%&lt;/span&gt;
+          &lt;span style=&quot;font-size:18px;&quot;&gt;🔊&lt;/span&gt;
+        &lt;/div&gt;
+        &lt;!-- Volume track styled like phone --&gt;
+        &lt;div style=&quot;position:relative;height:36px;display:flex;align-items:center;&quot;&gt;
+          &lt;div style=&quot;position:relative;width:100%;height:6px;background:var(--border);border-radius:6px;overflow:hidden;&quot;&gt;
+            &lt;div id=&quot;volFill&quot; style=&quot;position:absolute;left:0;top:0;bottom:0;width:60%;background:linear-gradient(90deg,var(--accent2),var(--accent));border-radius:6px;transition:width 0.1s;&quot;&gt;&lt;/div&gt;
+          &lt;/div&gt;
+          &lt;input type=&quot;range&quot; id=&quot;volSlider&quot; min=&quot;0&quot; max=&quot;100&quot; value=&quot;60&quot;
+            oninput=&quot;updateVol(this.value)&quot;
+            style=&quot;position:absolute;width:100%;height:36px;opacity:0;cursor:pointer;margin:0;&quot;&gt;
+        &lt;/div&gt;
+        &lt;div style=&quot;display:flex;justify-content:space-between;font-size:9px;color:var(--text3);margin-top:4px;&quot;&gt;
+          &lt;span&gt;Silencio&lt;/span&gt;&lt;span&gt;Máximo&lt;/span&gt;
+        &lt;/div&gt;
+      &lt;/div&gt;
+
+      &lt;!-- MUTE TOGGLE --&gt;
+      &lt;button onclick=&quot;toggleMute()&quot; id=&quot;muteBtn&quot; style=&quot;
+        width:100%;margin-top:10px;padding:9px;
+        border-radius:10px;border:1px solid var(--border);
+        background:var(--bg2);color:var(--text2);
+        cursor:pointer;font-size:12px;font-family:&#x27;Inter&#x27;,sans-serif;
+        display:flex;align-items:center;justify-content:center;gap:6px;
+        transition:all 0.2s;
+      &quot;&gt;🔇 Silenciar&lt;/button&gt;
+
+      &lt;!-- PLAYBACK CONTROLS --&gt;
+      &lt;div style=&quot;display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:8px;&quot;&gt;
+        &lt;button onclick=&quot;startSim()&quot; id=&quot;btnStart&quot; style=&quot;
+          padding:9px 4px;border-radius:10px;
+          border:1px solid var(--green);background:rgba(16,185,129,0.12);color:var(--green);
+          cursor:pointer;font-size:12px;font-family:&#x27;Inter&#x27;,sans-serif;
+          display:flex;align-items:center;justify-content:center;gap:4px;
+          transition:all 0.2s;font-weight:600;&quot; title=&quot;Iniciar&quot;&gt;▶ Inicio&lt;/button&gt;
+        &lt;button onclick=&quot;pauseSim()&quot; id=&quot;btnPause&quot; style=&quot;
+          padding:9px 4px;border-radius:10px;
+          border:1px solid var(--accent3);background:rgba(245,158,11,0.12);color:var(--accent3);
+          cursor:pointer;font-size:12px;font-family:&#x27;Inter&#x27;,sans-serif;
+          display:flex;align-items:center;justify-content:center;gap:4px;
+          transition:all 0.2s;font-weight:600;&quot; title=&quot;Pausar&quot;&gt;⏸ Pausa&lt;/button&gt;
+        &lt;button onclick=&quot;resetSim()&quot; id=&quot;btnReset&quot; style=&quot;
+          padding:9px 4px;border-radius:10px;
+          border:1px solid var(--red);background:rgba(239,68,68,0.12);color:var(--red);
+          cursor:pointer;font-size:12px;font-family:&#x27;Inter&#x27;,sans-serif;
+          display:flex;align-items:center;justify-content:center;gap:4px;
+          transition:all 0.2s;font-weight:600;&quot; title=&quot;Reiniciar&quot;&gt;↺ Reset&lt;/button&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+
+  &lt;!-- MAIN RADAR --&gt;
+  &lt;div class=&quot;main-area&quot; id=&quot;mainArea&quot;&gt;
+    &lt;canvas id=&quot;radarCanvas&quot;&gt;&lt;/canvas&gt;
+
+    &lt;div class=&quot;observer-display&quot;&gt;
+      &lt;div&gt;
+        &lt;div class=&quot;obs-label&quot;&gt;Frecuencia Percibida&lt;/div&gt;
+        &lt;div class=&quot;obs-val&quot; id=&quot;obsFreqBig&quot; style=&quot;color:var(--accent);&quot;&gt;440 Hz&lt;/div&gt;
+      &lt;/div&gt;
+      &lt;div class=&quot;sep&quot;&gt;&lt;/div&gt;
+      &lt;div&gt;
+        &lt;div class=&quot;obs-label&quot;&gt;Mach&lt;/div&gt;
+        &lt;div class=&quot;obs-val&quot; style=&quot;color:var(--accent3);font-size:16px;&quot; id=&quot;machDisplay&quot;&gt;0.00&lt;/div&gt;
+      &lt;/div&gt;
+      &lt;div class=&quot;sep&quot;&gt;&lt;/div&gt;
+      &lt;div&gt;
+        &lt;div class=&quot;obs-label&quot;&gt;Shift&lt;/div&gt;
+        &lt;div class=&quot;obs-val&quot; style=&quot;font-size:16px;&quot; id=&quot;shiftDisplay&quot;&gt;—&lt;/div&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+
+    &lt;div class=&quot;zoom-controls&quot;&gt;
+      &lt;button class=&quot;zoom-btn&quot; onclick=&quot;zoom(1.2)&quot;&gt;+&lt;/button&gt;
+      &lt;button class=&quot;zoom-btn&quot; onclick=&quot;resetZoom()&quot;&gt;⊙&lt;/button&gt;
+      &lt;button class=&quot;zoom-btn&quot; onclick=&quot;zoom(0.8)&quot;&gt;−&lt;/button&gt;
+    &lt;/div&gt;
+
+    &lt;div class=&quot;postit-container&quot; id=&quot;postitContainer&quot;&gt;
+      &lt;div class=&quot;postit&quot; style=&quot;top:80px;left:30px&quot; id=&quot;postit1&quot;&gt;
+        &lt;button class=&quot;postit-close&quot; onclick=&quot;document.getElementById(&#x27;postit1&#x27;).style.display=&#x27;none&#x27;&quot;&gt;✕&lt;/button&gt;
+        &lt;div class=&quot;postit-header&quot;&gt;💡 Dato curioso&lt;/div&gt;
+        &lt;div class=&quot;postit-text&quot;&gt;Christian Doppler formuló su efecto en 1842, usando músicos en un tren para demostrarlo experimentalmente.&lt;/div&gt;
+      &lt;/div&gt;
+      &lt;div class=&quot;postit&quot; style=&quot;top:200px;left:50px&quot; id=&quot;postit2&quot;&gt;
+        &lt;button class=&quot;postit-close&quot; onclick=&quot;document.getElementById(&#x27;postit2&#x27;).style.display=&#x27;none&#x27;&quot;&gt;✕&lt;/button&gt;
+        &lt;div class=&quot;postit-header&quot;&gt;🚀 Mach 1&lt;/div&gt;
+        &lt;div class=&quot;postit-text&quot;&gt;Cuando v&lt;sub&gt;s&lt;/sub&gt; = c (Mach 1), se forma el cono de Mach y ocurre el BOOM sónico.&lt;/div&gt;
+      &lt;/div&gt;
+      &lt;div class=&quot;postit&quot; style=&quot;top:80px;right:300px&quot; id=&quot;postit3&quot;&gt;
+        &lt;button class=&quot;postit-close&quot; onclick=&quot;document.getElementById(&#x27;postit3&#x27;).style.display=&#x27;none&#x27;&quot;&gt;✕&lt;/button&gt;
+        &lt;div class=&quot;postit-header&quot;&gt;🌌 Redshift&lt;/div&gt;
+        &lt;div class=&quot;postit-text&quot;&gt;El Efecto Doppler óptico permite medir la velocidad de galaxias alejándose de la Tierra.&lt;/div&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+
+    &lt;div class=&quot;status-bar&quot;&gt;
+      &lt;div class=&quot;status-dot&quot;&gt;&lt;/div&gt;
+      &lt;span&gt;SIMULACIÓN ACTIVA&lt;/span&gt;
+      &lt;span&gt;|&lt;/span&gt;
+      &lt;span id=&quot;statusInfo&quot;&gt;vs=0 m/s | fs=440 Hz | c=340 m/s | f&#x27;=440 Hz&lt;/span&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+
+  &lt;!-- RIGHT PANEL --&gt;
+  &lt;div class=&quot;right-panel&quot;&gt;
+    &lt;div class=&quot;math-card&quot;&gt;
+      &lt;div class=&quot;section-title&quot; style=&quot;margin-bottom:10px;&quot;&gt;∑ Modelo Matemático&lt;/div&gt;
+      &lt;div class=&quot;math-formula&quot;&gt;
+        f&#x27; = f&lt;sub&gt;s&lt;/sub&gt; · (c ± v&lt;sub&gt;o&lt;/sub&gt;) / (c ∓ v&lt;sub&gt;s&lt;/sub&gt;)
+      &lt;/div&gt;
+    &lt;/div&gt;
+
+    &lt;div class=&quot;telemetry-card&quot;&gt;
+      &lt;div class=&quot;section-title&quot; style=&quot;margin-bottom:12px;&quot;&gt;📡 Telemetría&lt;/div&gt;
+      &lt;div class=&quot;tel-grid&quot;&gt;
+        &lt;div&gt;
+          &lt;div class=&quot;tel-label&quot;&gt;Long. Onda Base (λ&lt;sub&gt;0&lt;/sub&gt;)&lt;/div&gt;
+          &lt;div class=&quot;tel-val&quot; id=&quot;lambda0&quot;&gt;0.77&lt;span class=&quot;tel-unit&quot;&gt;m&lt;/span&gt;&lt;/div&gt;
+        &lt;/div&gt;
+        &lt;div&gt;
+          &lt;div class=&quot;tel-label&quot;&gt;Vel. Fuente (v&lt;sub&gt;s&lt;/sub&gt;)&lt;/div&gt;
+          &lt;div class=&quot;tel-val&quot; id=&quot;telVs&quot; style=&quot;color:var(--accent);&quot;&gt;0&lt;span class=&quot;tel-unit&quot;&gt;m/s&lt;/span&gt;&lt;/div&gt;
+        &lt;/div&gt;
+        &lt;div&gt;
+          &lt;div class=&quot;tel-label&quot;&gt;Frec. Fuente (f&lt;sub&gt;s&lt;/sub&gt;)&lt;/div&gt;
+          &lt;div class=&quot;tel-val&quot; id=&quot;telFs&quot; style=&quot;color:#a78bfa;&quot;&gt;440&lt;span class=&quot;tel-unit&quot;&gt;Hz&lt;/span&gt;&lt;/div&gt;
+        &lt;/div&gt;
+        &lt;div&gt;
+          &lt;div class=&quot;tel-label&quot;&gt;Vel. Sonido (c)&lt;/div&gt;
+          &lt;div class=&quot;tel-val&quot; id=&quot;telC&quot; style=&quot;color:var(--green);&quot;&gt;340&lt;span class=&quot;tel-unit&quot;&gt;m/s&lt;/span&gt;&lt;/div&gt;
+        &lt;/div&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+
+    &lt;div class=&quot;telemetry-card&quot;&gt;
+      &lt;div class=&quot;tel-label&quot;&gt;SHIFT (DESPLAZAMIENTO)&lt;/div&gt;
+      &lt;div class=&quot;shift-label&quot; id=&quot;shiftLabel&quot; style=&quot;color:var(--accent3);&quot;&gt;—&lt;/div&gt;
+      &lt;div class=&quot;shift-bar&quot;&gt;
+        &lt;div class=&quot;shift-fill&quot; id=&quot;shiftFill&quot; style=&quot;background:var(--accent3);width:50%;left:25%;&quot;&gt;&lt;/div&gt;
+      &lt;/div&gt;
+      &lt;div class=&quot;shift-labels&quot;&gt;&lt;span&gt;REDSHIFT&lt;/span&gt;&lt;span&gt;BLUESHIFT&lt;/span&gt;&lt;/div&gt;
+    &lt;/div&gt;
+
+    &lt;div class=&quot;math-card&quot;&gt;
+      &lt;div class=&quot;section-title&quot; style=&quot;margin-bottom:10px;&quot;&gt;📋 Tabla de Fórmulas&lt;/div&gt;
+      &lt;table class=&quot;formula-table&quot;&gt;
+        &lt;thead&gt;
+          &lt;tr&gt;&lt;th&gt;Fórmula&lt;/th&gt;&lt;th&gt;Descripción&lt;/th&gt;&lt;/tr&gt;
+        &lt;/thead&gt;
+        &lt;tbody&gt;
+          &lt;tr&gt;&lt;td&gt;f&#x27; = fs·(c+vo)/(c-vs)&lt;/td&gt;&lt;td&gt;General&lt;/td&gt;&lt;/tr&gt;
+          &lt;tr&gt;&lt;td&gt;M = vs / c&lt;/td&gt;&lt;td&gt;Número de Mach&lt;/td&gt;&lt;/tr&gt;
+          &lt;tr&gt;&lt;td&gt;λ₀ = c / fs&lt;/td&gt;&lt;td&gt;Long. de onda&lt;/td&gt;&lt;/tr&gt;
+          &lt;tr&gt;&lt;td&gt;λ&#x27; = (c-vs)/fs&lt;/td&gt;&lt;td&gt;λ comprimida&lt;/td&gt;&lt;/tr&gt;
+          &lt;tr&gt;&lt;td&gt;Δf = f&#x27; - fs&lt;/td&gt;&lt;td&gt;Corrimiento&lt;/td&gt;&lt;/tr&gt;
+          &lt;tr&gt;&lt;td&gt;θ = arcsin(c/vs)&lt;/td&gt;&lt;td&gt;Ángulo de Mach&lt;/td&gt;&lt;/tr&gt;
+          &lt;tr&gt;&lt;td&gt;T = 1/f&lt;/td&gt;&lt;td&gt;Período&lt;/td&gt;&lt;/tr&gt;
+        &lt;/tbody&gt;
+      &lt;/table&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+
+&lt;!-- CHATBOT --&gt;
+&lt;div class=&quot;chat-overlay&quot; id=&quot;chatOverlay&quot;&gt;
+  &lt;div class=&quot;chat-header&quot;&gt;
+    &lt;div class=&quot;chat-title&quot;&gt;
+      &lt;div class=&quot;chat-status&quot;&gt;&lt;/div&gt;
+      🤖 DopplerBot IA
+    &lt;/div&gt;
+    &lt;button class=&quot;chat-close&quot; onclick=&quot;toggleChat()&quot;&gt;✕&lt;/button&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;chat-messages&quot; id=&quot;chatMessages&quot;&gt;
+    &lt;div class=&quot;msg bot&quot;&gt;
+      ¡Hola! Soy &lt;strong&gt;DopplerBot&lt;/strong&gt;, tu asistente del Efecto Doppler 🌊&lt;br&gt;&lt;br&gt;
+      Puedo explicarte conceptos, resolver dudas y ayudarte con las ecuaciones. ¿Qué quieres saber?
+    &lt;/div&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;chat-suggestions&quot;&gt;
+    &lt;button class=&quot;sug-btn&quot; onclick=&quot;sendSuggestion(&#x27;¿Qué es el efecto Doppler?&#x27;)&quot;&gt;¿Qué es?&lt;/button&gt;
+    &lt;button class=&quot;sug-btn&quot; onclick=&quot;sendSuggestion(&#x27;¿Qué es el número de Mach?&#x27;)&quot;&gt;¿Mach?&lt;/button&gt;
+    &lt;button class=&quot;sug-btn&quot; onclick=&quot;sendSuggestion(&#x27;¿Por qué hay redshift y blueshift?&#x27;)&quot;&gt;Redshift&lt;/button&gt;
+    &lt;button class=&quot;sug-btn&quot; onclick=&quot;sendSuggestion(&#x27;¿Cómo calcular la frecuencia percibida?&#x27;)&quot;&gt;Fórmula f&#x27;&lt;/button&gt;
+    &lt;button class=&quot;sug-btn&quot; onclick=&quot;sendSuggestion(&#x27;¿Qué es el boom sónico?&#x27;)&quot;&gt;Boom sónico&lt;/button&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;chat-input-row&quot;&gt;
+    &lt;input type=&quot;text&quot; class=&quot;chat-input&quot; id=&quot;chatInput&quot; placeholder=&quot;Escribe tu pregunta...&quot; onkeydown=&quot;if(event.key===&#x27;Enter&#x27;)sendChat()&quot;&gt;
+    &lt;button class=&quot;chat-send&quot; onclick=&quot;sendChat()&quot;&gt;➤&lt;/button&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+
+&lt;button class=&quot;fab-chat&quot; onclick=&quot;toggleChat()&quot; id=&quot;fabChat&quot;&gt;💬&lt;/button&gt;
+&lt;div class=&quot;rec-badge&quot; id=&quot;recBadge&quot;&gt;&lt;div class=&quot;rec-dot&quot;&gt;&lt;/div&gt;&lt;span id=&quot;recTimer&quot;&gt;REC 00:00&lt;/span&gt;&lt;/div&gt;
+&lt;div class=&quot;toast&quot; id=&quot;toast&quot;&gt;&lt;/div&gt;
+
+&lt;!-- INFO MODAL --&gt;
+&lt;div class=&quot;modal-overlay&quot; id=&quot;modalOverlay&quot; onclick=&quot;if(event.target===this)closeModal()&quot;&gt;
+  &lt;div class=&quot;modal&quot; id=&quot;modalContent&quot;&gt;
+    &lt;div class=&quot;modal-title&quot; id=&quot;modalTitle&quot;&gt;Efecto Doppler&lt;/div&gt;
+    &lt;div class=&quot;modal-section-tabs&quot; id=&quot;modalTabs&quot;&gt;&lt;/div&gt;
+    &lt;div id=&quot;modalBody&quot; class=&quot;modal-body&quot;&gt;&lt;/div&gt;
+    &lt;button class=&quot;modal-close&quot; onclick=&quot;closeModal()&quot;&gt;Cerrar&lt;/button&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+
+&lt;script&gt;
+// ===== STATE =====
+let state = {
+  vs: 0, fs: 440, c: 340, obsX: 200, obsY: 0, vol: 0.6,
+  muted: false, audioOn: false, animating: true,
+  zoom: 1, darkMode: true,
+  source: &#x27;puntual&#x27;, chatOpen: false, postitsVisible: true
+};
+
+let waves = [];
+let waveTimer = 0;
+let sourceX = 0;
+let animFrame;
+let lastTime = 0;
+
+// Observer drag state
+let obsDragging = false;
+let obsDragOffsetX = 0, obsDragOffsetY = 0;
+
+// ===== CANVAS =====
+const canvas = document.getElementById(&#x27;radarCanvas&#x27;);
+const ctx = canvas.getContext(&#x27;2d&#x27;);
+
+function resizeCanvas() {
+  canvas.width = canvas.offsetWidth * window.devicePixelRatio;
+  canvas.height = canvas.offsetHeight * window.devicePixelRatio;
+  ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+}
+window.addEventListener(&#x27;resize&#x27;, resizeCanvas);
+resizeCanvas();
+
+function getThemeColors() {
+  const isDark = !document.getElementById(&#x27;appBody&#x27;).classList.contains(&#x27;light&#x27;);
+  return {
+    bg: isDark ? &#x27;#0a0d14&#x27; : &#x27;#f0f4f8&#x27;,
+    grid: isDark ? &#x27;rgba(0,212,255,0.06)&#x27; : &#x27;rgba(0,100,200,0.06)&#x27;,
+    radarGreen: isDark ? &#x27;#00ff88&#x27; : &#x27;#006633&#x27;,
+    radarRing: isDark ? &#x27;rgba(0,255,136,0.12)&#x27; : &#x27;rgba(0,102,51,0.1)&#x27;,
+    accent: isDark ? &#x27;#00d4ff&#x27; : &#x27;#0077cc&#x27;,
+    text: isDark ? &#x27;#94a3b8&#x27; : &#x27;#475569&#x27;,
+    waveFront: isDark ? &#x27;rgba(0,212,255,&#x27; : &#x27;rgba(0,119,204,&#x27;,
+    waveBack: isDark ? &#x27;rgba(255,80,80,&#x27; : &#x27;rgba(200,40,40,&#x27;,
+    source: isDark ? &#x27;#f59e0b&#x27; : &#x27;#d97706&#x27;,
+    obs: isDark ? &#x27;#10b981&#x27; : &#x27;#059669&#x27;,
+  };
+}
+
+function drawRadar(ts) {
+  if (!lastTime) lastTime = ts;
+  const dt = Math.min((ts - lastTime) / 1000, 0.05);
+  lastTime = ts;
+
+  const W = canvas.offsetWidth;
+  const H = canvas.offsetHeight;
+  const cx = W / 2;
+  const cy = H / 2;
+  const scale = state.zoom;
+  const colors = getThemeColors();
+
+  ctx.clearRect(0, 0, W, H);
+
+  // BG
+  ctx.fillStyle = colors.bg;
+  ctx.fillRect(0, 0, W, H);
+
+  // Radar rings
+  for (let r = 50; r &lt; Math.max(W,H); r += 60) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, r * scale, 0, Math.PI * 2);
+    ctx.strokeStyle = colors.radarRing;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+
+  // Radar lines
+  for (let a = 0; a &lt; 360; a += 30) {
+    const rad = a * Math.PI / 180;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx + Math.cos(rad) * 400 * scale, cy + Math.sin(rad) * 400 * scale);
+    ctx.strokeStyle = colors.radarRing;
+    ctx.lineWidth = 0.5;
+    ctx.stroke();
+  }
+
+  // Axes
+  ctx.strokeStyle = colors.grid;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(0, cy); ctx.lineTo(W, cy); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx, 0); ctx.lineTo(cx, H); ctx.stroke();
+
+  // Grid labels
+  ctx.fillStyle = colors.text;
+  ctx.font = &#x27;9px Space Mono, monospace&#x27;;
+  ctx.textAlign = &#x27;center&#x27;;
+  for (let i = -3; i &lt;= 3; i++) {
+    if (i === 0) continue;
+    const px = cx + i * 100 * scale;
+    ctx.fillText(`${i * 100}m`, px, cy + 14);
+  }
+
+  // Update source position
+  if (state.animating) {
+    sourceX += state.vs * dt * scale * 0.3;
+    if (sourceX &gt; W/2 + 300 * scale) sourceX = -W/2 - 300 * scale;
+    if (sourceX &lt; -W/2 - 300 * scale) sourceX = W/2 + 300 * scale;
+  }
+
+  // Emit waves
+  if (state.animating &amp;&amp; state.fs &gt; 0) {
+    waveTimer += dt;
+    const period = 1 / state.fs * 200;
+    if (waveTimer &gt; period) {
+      waveTimer = 0;
+      waves.push({ x: sourceX, y: 0, r: 0, age: 0, hit: false });
+      if (waves.length &gt; 80) waves.shift();
+    }
+  }
+
+  // Observer position in world coords (pixels relative to center)
+  const obsScreenX = cx + state.obsX * scale;
+  const obsScreenY = cy + state.obsY * scale;
+
+  // Track if ANY wave is currently hitting the observer this frame
+  let waveHittingNow = false;
+  let hitFreq = null;
+
+  // Update &amp; draw waves
+  const speedPx = state.c * dt * scale * 0.3;
+  waves = waves.filter(w =&gt; w.r &lt; Math.max(W, H) * 1.5);
+  waves.forEach(w =&gt; {
+    if (state.animating) { w.r += speedPx; w.age += dt; }
+
+    const wsx = cx + w.x * scale; // wave center screen X
+    const wsy = cy;                // wave center screen Y (source always on axis)
+
+    // Distance from wave center to observer (screen pixels)
+    const dxObs = obsScreenX - wsx;
+    const dyObs = obsScreenY - wsy;
+    const distToObs = Math.sqrt(dxObs * dxObs + dyObs * dyObs);
+
+    // Hit detection: la onda cruza al observador — disparar una sola vez
+    const tolerance = speedPx + 8;
+    const crossing = Math.abs(distToObs - w.r) &lt; tolerance;
+    if (!w.hit &amp;&amp; crossing) {
+      w.hit = true;
+      w.hitTime = audioCtx ? audioCtx.currentTime : 0;
+    }
+    // Ventana activa: solo durante 1 período percibido (máx 80 ms) tras el cruce
+    const pFreq = calcFreq();
+    const pingWindow = pFreq &gt; 30 ? Math.min(0.08, 1.0 / pFreq) : 0.04;
+    const elapsed = audioCtx ? (audioCtx.currentTime - (w.hitTime || -999)) : 999;
+    const activeHit = w.hit &amp;&amp; elapsed &gt;= 0 &amp;&amp; elapsed &lt; pingWindow;
+    if (activeHit) {
+      waveHittingNow = true;
+      hitFreq = pFreq;
+    }
+
+    const mach = Math.abs(state.vs) / state.c;
+    const isSonic = mach &gt;= 1;
+
+    let alpha = Math.max(0, 0.65 - w.r / 320);
+    // Color: wave in front = blueshift side, behind = redshift side
+    const isInFront = state.vs &gt;= 0;
+    const colorStr = isInFront ? colors.waveFront : colors.waveBack;
+
+    // Flash the ring when it hits the observer
+    if (activeHit) {
+      ctx.beginPath();
+      ctx.arc(wsx, wsy, w.r, 0, Math.PI * 2);
+      ctx.strokeStyle = &#x27;rgba(255,255,255,0.85)&#x27;;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    }
+
+    ctx.beginPath();
+    ctx.arc(wsx, wsy, w.r, 0, Math.PI * 2);
+    ctx.strokeStyle = colorStr + (activeHit ? Math.min(1, alpha + 0.3) : alpha) + &#x27;)&#x27;;
+    ctx.lineWidth = isSonic ? 2.5 : (activeHit ? 2.5 : 1.5);
+    ctx.stroke();
+
+    // Wave fill glow
+    const grad = ctx.createRadialGradient(wsx, wsy, 0, wsx, wsy, w.r);
+    grad.addColorStop(0, colorStr + &#x27;0)&#x27;);
+    grad.addColorStop(0.9, colorStr + (alpha * 0.04) + &#x27;)&#x27;);
+    grad.addColorStop(1, colorStr + (alpha * 0.12) + &#x27;)&#x27;);
+    ctx.beginPath();
+    ctx.arc(wsx, wsy, w.r, 0, Math.PI * 2);
+    ctx.fillStyle = grad;
+    ctx.fill();
+  });
+
+  // Drive audio: only sound when a wave is hitting the observer
+  driveAudio(waveHittingNow, hitFreq);
+
+  // Mach cone
+  const mach = Math.abs(state.vs) / state.c;
+  if (mach &gt;= 1 &amp;&amp; waves.length &gt; 0) {
+    const sinTheta = Math.min(1, 1 / mach);
+    const theta = Math.asin(sinTheta);
+    const sx = cx + sourceX * scale;
+    const sy = cy;
+    const coneLen = 500 * scale;
+    const coneDy = coneLen * Math.tan(theta);
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.lineTo(sx - coneLen * Math.sign(state.vs), sy - coneDy);
+    ctx.moveTo(sx, sy);
+    ctx.lineTo(sx - coneLen * Math.sign(state.vs), sy + coneDy);
+    ctx.strokeStyle = &#x27;rgba(239,68,68,0.6)&#x27;;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+
+  // Source
+  const srcScreenX = cx + sourceX * scale;
+  const srcScreenY = cy;
+  const icons = { puntual: &#x27;●&#x27;, coche: &#x27;🚗&#x27;, jet: &#x27;✈&#x27; };
+
+  // Glow
+  const grd = ctx.createRadialGradient(srcScreenX, srcScreenY, 0, srcScreenX, srcScreenY, 30);
+  grd.addColorStop(0, &#x27;rgba(245,158,11,0.4)&#x27;);
+  grd.addColorStop(1, &#x27;rgba(245,158,11,0)&#x27;);
+  ctx.beginPath();
+  ctx.arc(srcScreenX, srcScreenY, 30, 0, Math.PI * 2);
+  ctx.fillStyle = grd;
+  ctx.fill();
+
+  ctx.font = &#x27;20px serif&#x27;;
+  ctx.textAlign = &#x27;center&#x27;;
+  ctx.fillText(icons[state.source], srcScreenX, srcScreenY + 7);
+
+  // Source label
+  ctx.font = &#x27;bold 10px Space Mono, monospace&#x27;;
+  ctx.fillStyle = colors.source;
+  ctx.textAlign = &#x27;center&#x27;;
+  ctx.fillText(&#x27;FUENTE&#x27;, srcScreenX, srcScreenY - 22);
+
+  // Observer
+
+  const ogrd = ctx.createRadialGradient(obsScreenX, obsScreenY, 0, obsScreenX, obsScreenY, 28);
+  ogrd.addColorStop(0, &#x27;rgba(16,185,129,0.5)&#x27;);
+  ogrd.addColorStop(1, &#x27;rgba(16,185,129,0)&#x27;);
+  ctx.beginPath();
+  ctx.arc(obsScreenX, obsScreenY, 28, 0, Math.PI * 2);
+  ctx.fillStyle = ogrd;
+  ctx.fill();
+
+  // Drag ring hint
+  ctx.beginPath();
+  ctx.arc(obsScreenX, obsScreenY, 22, 0, Math.PI * 2);
+  ctx.strokeStyle = obsDragging ? &#x27;rgba(16,185,129,0.9)&#x27; : &#x27;rgba(16,185,129,0.35)&#x27;;
+  ctx.lineWidth = obsDragging ? 2.5 : 1.5;
+  ctx.setLineDash(obsDragging ? [] : [4, 4]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  ctx.font = &#x27;22px serif&#x27;;
+  ctx.textAlign = &#x27;center&#x27;;
+  ctx.fillText(&#x27;👂&#x27;, obsScreenX, obsScreenY + 8);
+
+  // Drag hint label
+  ctx.font = &#x27;bold 10px Space Mono, monospace&#x27;;
+  ctx.fillStyle = colors.obs;
+  ctx.textAlign = &#x27;center&#x27;;
+  ctx.fillText(&#x27;OBS.&#x27;, obsScreenX, obsScreenY - 28);
+  if (!obsDragging) {
+    ctx.font = &#x27;8px Inter, sans-serif&#x27;;
+    ctx.fillStyle = &#x27;rgba(16,185,129,0.5)&#x27;;
+    ctx.fillText(&#x27;arrastra&#x27;, obsScreenX, obsScreenY + 26);
+  }
+
+  // Radar sweep
+  const sweep = (ts / 3000) % 1;
+  const sweepAngle = sweep * Math.PI * 2;
+  const sweepGrad = ctx.createConicalGradient ? null : null;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(sweepAngle);
+  const sg = ctx.createLinearGradient(0, 0, Math.max(W,H)*0.6, 0);
+  sg.addColorStop(0, &#x27;rgba(0,255,136,0.25)&#x27;);
+  sg.addColorStop(1, &#x27;rgba(0,255,136,0)&#x27;);
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.arc(0, 0, Math.max(W,H)*0.6, -0.2, 0.2);
+  ctx.closePath();
+  ctx.fillStyle = sg;
+  ctx.fill();
+  ctx.restore();
+
+  updateTelemetry();
+
+  if (state.animating) animFrame = requestAnimationFrame(drawRadar);
+  else animFrame = requestAnimationFrame((t)=&gt;drawRadar(t));
+}
+
+function calcFreq() {
+  const { vs, fs, c, obsX, obsY } = state;
+  // Project source velocity onto the source→observer direction (2D Doppler)
+  const dx = obsX - sourceX;
+  const dy = obsY - 0;
+  const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+  const cosAngle = dx / dist; // projection of source motion onto line of sight
+  const vsProj = vs * cosAngle;
+  const denom = c - vsProj;
+  if (Math.abs(denom) &lt; 1) return vsProj &gt; 0 ? 99999 : -99999;
+  return fs * (c / denom);
+}
+
+function updateTelemetry() {
+  const { vs, fs, c, obsX } = state;
+  const fp = calcFreq();
+  const mach = Math.abs(vs) / c;
+  const lambda0 = c / fs;
+
+  document.getElementById(&#x27;fpDisplay&#x27;).textContent = fp &gt; 9999 ? &#x27;∞&#x27; : Math.round(fp);
+  document.getElementById(&#x27;obsFreqBig&#x27;).textContent = fp &gt; 9999 ? &#x27;∞ Hz&#x27; : Math.round(fp) + &#x27; Hz&#x27;;
+  document.getElementById(&#x27;machDisplay&#x27;).textContent = mach.toFixed(2);
+  document.getElementById(&#x27;lambda0&#x27;).textContent = lambda0.toFixed(2);
+  document.getElementById(&#x27;telVs&#x27;).innerHTML = vs + &#x27;&lt;span class=&quot;tel-unit&quot;&gt;m/s&lt;/span&gt;&#x27;;
+  document.getElementById(&#x27;telFs&#x27;).innerHTML = fs + &#x27;&lt;span class=&quot;tel-unit&quot;&gt;Hz&lt;/span&gt;&#x27;;
+  document.getElementById(&#x27;telC&#x27;).innerHTML = c + &#x27;&lt;span class=&quot;tel-unit&quot;&gt;m/s&lt;/span&gt;&#x27;;
+
+  // Shift
+  let shiftText = &#x27;—&#x27;, shiftColor = &#x27;var(--accent3)&#x27;;
+  let fillLeft = &#x27;25%&#x27;, fillWidth = &#x27;50%&#x27;;
+  if (mach &gt;= 1) {
+    shiftText = &#x27;💥 BOOM&#x27;;
+    shiftColor = &#x27;#ef4444&#x27;;
+    fillLeft = &#x27;0%&#x27;; fillWidth = &#x27;100%&#x27;;
+    document.getElementById(&#x27;shiftFill&#x27;).style.background = &#x27;#ef4444&#x27;;
+  } else if (fp &gt; fs + 5) {
+    shiftText = &#x27;🔵 BLUESHIFT&#x27;;
+    shiftColor = &#x27;#60a5fa&#x27;;
+    const pct = Math.min(50, ((fp - fs) / fs) * 50);
+    fillLeft = (50 + pct/2) + &#x27;%&#x27;;
+    fillWidth = (pct) + &#x27;%&#x27;;
+    document.getElementById(&#x27;shiftFill&#x27;).style.background = &#x27;#60a5fa&#x27;;
+  } else if (fp &lt; fs - 5) {
+    shiftText = &#x27;🔴 REDSHIFT&#x27;;
+    shiftColor = &#x27;#f87171&#x27;;
+    const pct = Math.min(50, ((fs - fp) / fs) * 50);
+    fillLeft = (50 - pct) + &#x27;%&#x27;;
+    fillWidth = pct + &#x27;%&#x27;;
+    document.getElementById(&#x27;shiftFill&#x27;).style.background = &#x27;#f87171&#x27;;
+  } else {
+    shiftText = &#x27;⚪ NEUTRO&#x27;;
+    shiftColor = &#x27;var(--text2)&#x27;;
+    document.getElementById(&#x27;shiftFill&#x27;).style.background = &#x27;var(--text2)&#x27;;
+  }
+
+  document.getElementById(&#x27;shiftLabel&#x27;).textContent = shiftText;
+  document.getElementById(&#x27;shiftLabel&#x27;).style.color = shiftColor;
+  document.getElementById(&#x27;shiftDisplay&#x27;).textContent = shiftText.split(&#x27; &#x27;)[1] || &#x27;—&#x27;;
+  document.getElementById(&#x27;shiftDisplay&#x27;).style.color = shiftColor;
+  document.getElementById(&#x27;shiftFill&#x27;).style.left = fillLeft;
+  document.getElementById(&#x27;shiftFill&#x27;).style.width = fillWidth;
+
+  document.getElementById(&#x27;statusInfo&#x27;).textContent =
+    `vs=${vs} m/s | fs=${fs} Hz | c=${c} m/s | f&#x27;=${fp &gt; 9999 ? &#x27;∞&#x27; : Math.round(fp)} Hz | Mach=${mach.toFixed(2)}`;
+}
+
+// ===== CONTROLS =====
+function updateVs(v) {
+  state.vs = parseInt(v);
+  document.getElementById(&#x27;vsDisplay&#x27;).textContent = v + &#x27; m/s&#x27;;
+}
+function updateFs(v) {
+  state.fs = parseInt(v);
+  document.getElementById(&#x27;fsDisplay&#x27;).textContent = v + &#x27; Hz&#x27;;
+}
+function updateC(v) {
+  state.c = parseInt(v);
+  document.getElementById(&#x27;cDisplay&#x27;).textContent = v + &#x27; m/s&#x27;;
+}
+function updateObsX(v) {
+  state.obsX = parseInt(v);
+  document.getElementById(&#x27;obsXDisplay&#x27;).textContent = v + &#x27; m&#x27;;
+}
+function updateVol(v) {
+  state.vol = v / 100;
+  document.getElementById(&#x27;volPctPhone&#x27;).textContent = v + &#x27;%&#x27;;
+  document.getElementById(&#x27;volFill&#x27;).style.width = v + &#x27;%&#x27;;
+  const icon = document.getElementById(&#x27;volIconPhone&#x27;);
+  if (v == 0) icon.textContent = &#x27;🔇&#x27;;
+  else if (v &lt; 40) icon.textContent = &#x27;🔈&#x27;;
+  else if (v &lt; 75) icon.textContent = &#x27;🔉&#x27;;
+  else icon.textContent = &#x27;🔊&#x27;;
+  // state.vol se aplica en el próximo firePing automáticamente
+}
+function toggleMute() {
+  state.muted = !state.muted;
+  const muteBtn = document.getElementById(&#x27;muteBtn&#x27;);
+  const icon = document.getElementById(&#x27;volIconPhone&#x27;);
+  if (state.muted) {
+    muteBtn.textContent = &#x27;🔊 Activar sonido&#x27;;
+    muteBtn.style.borderColor = &#x27;var(--red)&#x27;;
+    muteBtn.style.color = &#x27;var(--red)&#x27;;
+    icon.textContent = &#x27;🔇&#x27;;
+    // muted flag es chequeado en firePing
+  } else {
+    muteBtn.textContent = &#x27;🔇 Silenciar&#x27;;
+    muteBtn.style.borderColor = &#x27;var(--border)&#x27;;
+    muteBtn.style.color = &#x27;var(--text2)&#x27;;
+    const v = parseInt(document.getElementById(&#x27;volSlider&#x27;).value);
+    icon.textContent = v &lt; 40 ? &#x27;🔈&#x27; : v &lt; 75 ? &#x27;🔉&#x27; : &#x27;🔊&#x27;;
+  }
+}
+function setSource(type, btn) {
+  state.source = type;
+  document.querySelectorAll(&#x27;.source-btn&#x27;).forEach(b =&gt; b.classList.remove(&#x27;selected&#x27;));
+  btn.classList.add(&#x27;selected&#x27;);
+}
+function zoom(factor) {
+  state.zoom = Math.max(0.3, Math.min(3, state.zoom * factor));
+}
+function resetZoom() { state.zoom = 1; }
+
+function updateSimButtons() {
+  const s = document.getElementById(&#x27;btnStart&#x27;);
+  const p = document.getElementById(&#x27;btnPause&#x27;);
+  if (!s || !p) return;
+  s.style.opacity = state.animating ? &#x27;0.4&#x27; : &#x27;1&#x27;;
+  s.style.pointerEvents = state.animating ? &#x27;none&#x27; : &#x27;auto&#x27;;
+  p.style.opacity = state.animating ? &#x27;1&#x27; : &#x27;0.4&#x27;;
+  p.style.pointerEvents = state.animating ? &#x27;auto&#x27; : &#x27;none&#x27;;
+}
+function startSim() {
+  if (state.animating) return;
+  state.animating = true;
+  lastTime = 0;
+  requestAnimationFrame(drawRadar);
+  updateSimButtons();
+}
+function pauseSim() {
+  if (!state.animating) return;
+  state.animating = false;
+  updateSimButtons();
+}
+function resetSim() {
+  state.animating = false;
+  waves = [];
+  waveTimer = 0;
+  sourceX = 0;
+  lastTime = 0;
+  updateSimButtons();
+  requestAnimationFrame((ts) =&gt; {
+    drawRadar(ts);
+    setTimeout(() =&gt; { startSim(); }, 60);
+  });
+}
+function toggleAnimation() { state.animating ? pauseSim() : startSim(); }
+
+// ===== AUDIO — Un ping corto por cada frente de onda que alcanza al observador =====
+let audioCtx = null;
+let gainNode = null; // kept as dummy so toggleMute/updateVol don&#x27;t crash
+let currentlyPlaying = false;
+let lastPingTime = -1;
+
+function ensureAudioCtx() {
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    gainNode = audioCtx.createGain();
+    gainNode.gain.value = 0;
+    gainNode.connect(audioCtx.destination);
+  }
+  if (audioCtx.state === &#x27;suspended&#x27;) audioCtx.resume();
+}
+
+function firePing(freq) {
+  if (!audioCtx) return;
+  const now = audioCtx.currentTime;
+  if (now - lastPingTime &lt; 0.03) return; // evitar doble-disparo en frames consecutivos
+  lastPingTime = now;
+  const safeFreq = Math.min(Math.max(freq, 30), 18000);
+  if (!isFinite(safeFreq) || isNaN(safeFreq)) return;
+  const pingDur = Math.min(0.12, Math.max(0.015, 2 / safeFreq));
+  const vol = state.muted ? 0 : state.vol * 0.22;
+  const osc = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  osc.type = &#x27;sine&#x27;;
+  osc.frequency.value = safeFreq;
+  osc.connect(g);
+  g.connect(audioCtx.destination);
+  g.gain.setValueAtTime(0, now);
+  g.gain.linearRampToValueAtTime(vol, now + 0.004);
+  g.gain.setTargetAtTime(0, now + pingDur * 0.5, pingDur * 0.25);
+  osc.start(now);
+  osc.stop(now + pingDur + 0.08);
+  osc.onended = () =&gt; { try { osc.disconnect(); g.disconnect(); } catch(e){} };
+}
+
+// Llamado cada frame desde el loop de dibujo
+function driveAudio(waveHitting, freq) {
+  if (!state.audioOn) return;
+  if (!audioCtx) return;
+  if (waveHitting &amp;&amp; freq !== null) {
+    firePing(freq);
+    currentlyPlaying = true;
+  } else {
+    currentlyPlaying = false;
+  }
+}
+
+function toggleAudio() {
+  ensureAudioCtx();
+  if (!state.audioOn) {
+    state.audioOn = true;
+    const btn = document.getElementById(&#x27;audioBigBtn&#x27;);
+    btn.textContent = &#x27;⏹&#x27;;
+    btn.style.background = &#x27;linear-gradient(135deg,#059669,#10b981)&#x27;;
+    btn.style.color = &#x27;white&#x27;;
+    btn.style.borderColor = &#x27;#10b981&#x27;;
+    btn.style.boxShadow = &#x27;0 0 28px rgba(16,185,129,0.6), 0 4px 16px rgba(0,0,0,0.3)&#x27;;
+    document.getElementById(&#x27;audioStatusLabel&#x27;).textContent = &#x27;🌊 Escuchando… el sonido llega cuando la onda alcanza al observador&#x27;;
+    document.getElementById(&#x27;audioStatusLabel&#x27;).style.color = &#x27;var(--green)&#x27;;
+  } else {
+    state.audioOn = false;
+    currentlyPlaying = false;
+    const btn = document.getElementById(&#x27;audioBigBtn&#x27;);
+    btn.textContent = &#x27;▶&#x27;;
+    btn.style.background = &#x27;var(--bg2)&#x27;;
+    btn.style.color = &#x27;var(--text3)&#x27;;
+    btn.style.borderColor = &#x27;var(--border)&#x27;;
+    btn.style.boxShadow = &#x27;0 4px 16px rgba(0,0,0,0.3)&#x27;;
+    document.getElementById(&#x27;audioStatusLabel&#x27;).textContent = &#x27;Toca para activar el sonido&#x27;;
+    document.getElementById(&#x27;audioStatusLabel&#x27;).style.color = &#x27;var(--text3)&#x27;;
+  }
+}
+
+// ===== THEME =====
+function toggleTheme() {
+  const body = document.getElementById(&#x27;appBody&#x27;);
+  body.classList.toggle(&#x27;light&#x27;);
+  const isDark = !body.classList.contains(&#x27;light&#x27;);
+  document.getElementById(&#x27;themeBtn&#x27;).textContent = isDark ? &#x27;☀ Claro&#x27; : &#x27;🌙 Oscuro&#x27;;
+}
+
+// ===== POST-ITS =====
+function togglePostits() {
+  state.postitsVisible = !state.postitsVisible;
+  document.getElementById(&#x27;postitContainer&#x27;).style.display = state.postitsVisible ? &#x27;block&#x27; : &#x27;none&#x27;;
+}
+
+// Drag post-its
+document.querySelectorAll(&#x27;.postit&#x27;).forEach(postit =&gt; {
+  let dragging = false, ox = 0, oy = 0;
+  postit.addEventListener(&#x27;mousedown&#x27;, e =&gt; {
+    if (e.target.classList.contains(&#x27;postit-close&#x27;)) return;
+    dragging = true;
+    const r = postit.getBoundingClientRect();
+    ox = e.clientX - r.left;
+    oy = e.clientY - r.top;
+    postit.style.zIndex = 55;
+  });
+  document.addEventListener(&#x27;mousemove&#x27;, e =&gt; {
+    if (!dragging) return;
+    const parent = document.getElementById(&#x27;mainArea&#x27;).getBoundingClientRect();
+    postit.style.left = (e.clientX - parent.left - ox) + &#x27;px&#x27;;
+    postit.style.top = (e.clientY - parent.top - oy) + &#x27;px&#x27;;
+    postit.style.right = &#x27;auto&#x27;;
+  });
+  document.addEventListener(&#x27;mouseup&#x27;, () =&gt; { dragging = false; postit.style.zIndex = 50; });
+});
+
+// ===== CHAT =====
+function toggleChat() { state.chatOpen = !state.chatOpen; document.getElementById(&#x27;chatOverlay&#x27;).classList.toggle(&#x27;open&#x27;, state.chatOpen); }
+
+const dopplerKnowledge = {
+  &#x27;efecto doppler&#x27;: &#x27;El **Efecto Doppler** es el cambio aparente en la frecuencia de una onda cuando la fuente o el observador están en movimiento relativo. Si se acercan, la frecuencia percibida aumenta (blueshift). Si se alejan, disminuye (redshift). Fue descrito por Christian Doppler en 1842.&#x27;,
+  &#x27;mach&#x27;: &#x27;El **número de Mach** es la relación entre la velocidad del objeto y la velocidad del sonido: M = vs/c. Cuando M = 1 (Mach 1), la fuente viaja a la velocidad del sonido. M &gt; 1 es supersónico y produce el BOOM sónico.&#x27;,
+  &#x27;redshift&#x27;: &#x27;El **Redshift** (corrimiento al rojo) ocurre cuando la fuente se aleja del observador: las ondas se estiran, la frecuencia baja y la longitud de onda aumenta. En astronomía, se usa para medir la velocidad de recesión de galaxias. ¡Es evidencia de la expansión del universo!&#x27;,
+  &#x27;blueshift&#x27;: &#x27;El **Blueshift** (corrimiento al azul) ocurre cuando la fuente se acerca al observador: las ondas se comprimen, la frecuencia sube. En astronomía indica que un objeto se acerca. Andrómeda muestra blueshift porque se dirige hacia la Vía Láctea.&#x27;,
+  &#x27;frecuencia&#x27;: &#x27;La **frecuencia percibida** se calcula con: f\&#x27; = fs × (c ± vo) / (c ∓ vs). Donde fs=frecuencia fuente, c=velocidad del sonido, vo=velocidad del observador, vs=velocidad de la fuente. El signo superior es para aproximación.&#x27;,
+  &#x27;boom&#x27;: &#x27;El **boom sónico** ocurre cuando un objeto supera Mach 1. Las ondas se acumulan formando un **cono de Mach** con ángulo θ=arcsin(c/vs). La presión acumulada crea la onda de choque que escuchamos como una explosión.&#x27;,
+  &#x27;formula&#x27;: &#x27;La fórmula general del Efecto Doppler es:\n**f\&#x27; = fs · (c + vo) / (c - vs)**\n\nDonde:\n• f\&#x27; = frecuencia percibida\n• fs = frecuencia de la fuente\n• c = velocidad del sonido (340 m/s al nivel del mar)\n• vo = velocidad del observador (+: se acerca)\n• vs = velocidad de la fuente (+: se acerca)&#x27;,
+  &#x27;aplicaciones&#x27;: &#x27;El Efecto Doppler tiene miles de aplicaciones:\n• **Radar de tráfico**: mide velocidad de vehículos\n• **Ecografía Doppler**: mide flujo sanguíneo\n• **Astronomía**: mide velocidades estelares\n• **Meteorología**: radares de lluvia\n• **Sonar**: detección submarina\n• **GPS**: corrección relativista&#x27;,
+  &#x27;longitud&#x27;: &#x27;La **longitud de onda** base es λ₀ = c/fs. Cuando la fuente se mueve, la longitud de onda se comprime en la dirección del movimiento: λ\&#x27; = (c-vs)/fs, y se estira en el lado opuesto: λ\&#x27; = (c+vs)/fs.&#x27;,
+};
+
+function getBotResponse(q) {
+  const lower = q.toLowerCase();
+  for (const [key, ans] of Object.entries(dopplerKnowledge)) {
+    if (lower.includes(key)) return ans;
+  }
+  if (lower.includes(&#x27;hola&#x27;) || lower.includes(&#x27;buenas&#x27;)) return &#x27;¡Hola! Estoy aquí para resolver tus dudas sobre el Efecto Doppler. Puedes preguntarme sobre la fórmula, el número de Mach, el boom sónico, aplicaciones, ¡lo que quieras! 🌊&#x27;;
+  if (lower.includes(&#x27;gracias&#x27;)) return &#x27;¡De nada! Si tienes más preguntas sobre el Efecto Doppler, aquí estoy. La física es fascinante 🎯&#x27;;
+  return &#x27;Esa es una buena pregunta. Te recomiendo explorar los parámetros de la simulación para verlo visualmente. Puedes preguntarme sobre: **fórmula**, **efecto doppler**, **Mach**, **redshift**, **blueshift**, **boom sónico**, **aplicaciones** o **longitud de onda**.&#x27;;
+}
+
+function sendChat() {
+  const input = document.getElementById(&#x27;chatInput&#x27;);
+  const q = input.value.trim();
+  if (!q) return;
+  appendMsg(q, &#x27;user&#x27;);
+  input.value = &#x27;&#x27;;
+  showTyping();
+  setTimeout(() =&gt; {
+    removeTyping();
+    appendMsg(getBotResponse(q), &#x27;bot&#x27;);
+  }, 800 + Math.random() * 600);
+}
+function sendSuggestion(q) {
+  document.getElementById(&#x27;chatInput&#x27;).value = q;
+  sendChat();
+  if (!state.chatOpen) toggleChat();
+}
+
+let typingEl = null;
+function showTyping() {
+  typingEl = document.createElement(&#x27;div&#x27;);
+  typingEl.className = &#x27;msg bot&#x27;;
+  typingEl.innerHTML = &#x27;&lt;div class=&quot;typing-dots&quot;&gt;&lt;span&gt;&lt;/span&gt;&lt;span&gt;&lt;/span&gt;&lt;span&gt;&lt;/span&gt;&lt;/div&gt;&#x27;;
+  document.getElementById(&#x27;chatMessages&#x27;).appendChild(typingEl);
+  scrollChat();
+}
+function removeTyping() { if (typingEl) { typingEl.remove(); typingEl = null; } }
+
+function appendMsg(text, role) {
+  const el = document.createElement(&#x27;div&#x27;);
+  el.className = &#x27;msg &#x27; + role;
+  el.innerHTML = text.replace(/\*\*(.*?)\*\*/g, &#x27;&lt;strong&gt;$1&lt;/strong&gt;&#x27;).replace(/\n/g, &#x27;&lt;br&gt;&#x27;);
+  document.getElementById(&#x27;chatMessages&#x27;).appendChild(el);
+  scrollChat();
+}
+function scrollChat() {
+  const m = document.getElementById(&#x27;chatMessages&#x27;);
+  m.scrollTop = m.scrollHeight;
+}
+
+// ===== MODALS =====
+const modalData = {
+  info: {
+    title: &#x27;📡 Sobre el Efecto Doppler&#x27;,
+    tabs: [
+      { label: &#x27;¿Qué es?&#x27;, content: `
+        &lt;h3&gt;Definición&lt;/h3&gt;
+        &lt;p&gt;El Efecto Doppler es el cambio aparente en la frecuencia o longitud de onda de una onda emitida por una fuente que se mueve en relación con el observador.&lt;/p&gt;
+        &lt;h3&gt;Historia&lt;/h3&gt;
+        &lt;p&gt;Fue propuesto en 1842 por el físico austriaco &lt;strong&gt;Christian Johann Doppler&lt;/strong&gt;. En 1845, Buys Ballot lo verificó experimentalmente usando músicos en un tren.&lt;/p&gt;
+        &lt;h3&gt;Cómo funciona&lt;/h3&gt;
+        &lt;p&gt;Cuando la fuente se acerca, las ondas se comprimen → mayor frecuencia (tono más agudo). Cuando se aleja, las ondas se estiran → menor frecuencia (tono más grave). El clásico ejemplo es el sonido de una ambulancia pasando.&lt;/p&gt;
+      `},
+      { label: &#x27;Aplicaciones&#x27;, content: `
+        &lt;h3&gt;Tecnología y Ciencia&lt;/h3&gt;
+        &lt;p&gt;&lt;strong&gt;Radar de velocidad:&lt;/strong&gt; La policía usa el Efecto Doppler para medir la velocidad de los vehículos con precisión milimétrica.&lt;/p&gt;
+        &lt;p&gt;&lt;strong&gt;Ecografía Doppler:&lt;/strong&gt; Permite visualizar el flujo de sangre en tiempo real, fundamental en cardiología.&lt;/p&gt;
+        &lt;p&gt;&lt;strong&gt;Astronomía:&lt;/strong&gt; Edwin Hubble usó el Efecto Doppler para descubrir que el universo se está expandiendo. Las galaxias muestran redshift porque se alejan.&lt;/p&gt;
+        &lt;p&gt;&lt;strong&gt;Meteorología:&lt;/strong&gt; Los radares Doppler detectan patrones de precipitación y tornados al medir el movimiento de las gotas de agua.&lt;/p&gt;
+        &lt;p&gt;&lt;strong&gt;Sonar:&lt;/strong&gt; Detección submarina y comunicación con submarinos.&lt;/p&gt;
+      `},
+      { label: &#x27;Tipos&#x27;, content: `
+        &lt;h3&gt;Doppler Acústico&lt;/h3&gt;
+        &lt;p&gt;Aplica a ondas de sonido. La velocidad del sonido es ≈340 m/s al nivel del mar (varía con temperatura y altitud).&lt;/p&gt;
+        &lt;h3&gt;Doppler Óptico&lt;/h3&gt;
+        &lt;p&gt;Para la luz, el efecto produce el desplazamiento al rojo (redshift) o al azul (blueshift). Es relativista: no depende de si se mueve la fuente o el observador.&lt;/p&gt;
+        &lt;h3&gt;Doppler Relativista&lt;/h3&gt;
+        &lt;p&gt;A velocidades cercanas a la luz, se aplica la corrección de Einstein: f&#x27; = fs × √((1-β)/(1+β)), donde β = v/c.&lt;/p&gt;
+      `}
+    ]
+  },
+  formulas: {
+    title: &#x27;∑ Tabla de Fórmulas&#x27;,
+    tabs: [
+      { label: &#x27;Básicas&#x27;, content: `
+        &lt;h3&gt;Fórmula General&lt;/h3&gt;
+        &lt;div style=&quot;background:var(--bg3);padding:14px;border-radius:8px;font-family:&#x27;Space Mono&#x27;,monospace;text-align:center;margin:10px 0;color:var(--accent);font-size:15px;&quot;&gt;
+          f&#x27; = fs × (c ± v&lt;sub&gt;o&lt;/sub&gt;) / (c ∓ v&lt;sub&gt;s&lt;/sub&gt;)
+        &lt;/div&gt;
+        &lt;table class=&quot;formula-table&quot; style=&quot;margin-top:12px;&quot;&gt;
+          &lt;tr&gt;&lt;th&gt;Símbolo&lt;/th&gt;&lt;th&gt;Significado&lt;/th&gt;&lt;th&gt;Unidad&lt;/th&gt;&lt;/tr&gt;
+          &lt;tr&gt;&lt;td&gt;f&#x27;&lt;/td&gt;&lt;td&gt;Frecuencia percibida&lt;/td&gt;&lt;td&gt;Hz&lt;/td&gt;&lt;/tr&gt;
+          &lt;tr&gt;&lt;td&gt;fs&lt;/td&gt;&lt;td&gt;Frecuencia de la fuente&lt;/td&gt;&lt;td&gt;Hz&lt;/td&gt;&lt;/tr&gt;
+          &lt;tr&gt;&lt;td&gt;c&lt;/td&gt;&lt;td&gt;Velocidad del sonido&lt;/td&gt;&lt;td&gt;m/s&lt;/td&gt;&lt;/tr&gt;
+          &lt;tr&gt;&lt;td&gt;vo&lt;/td&gt;&lt;td&gt;Velocidad del observador&lt;/td&gt;&lt;td&gt;m/s&lt;/td&gt;&lt;/tr&gt;
+          &lt;tr&gt;&lt;td&gt;vs&lt;/td&gt;&lt;td&gt;Velocidad de la fuente&lt;/td&gt;&lt;td&gt;m/s&lt;/td&gt;&lt;/tr&gt;
+        &lt;/table&gt;
+      `},
+      { label: &#x27;Longitud de onda&#x27;, content: `
+        &lt;h3&gt;Longitud de Onda&lt;/h3&gt;
+        &lt;table class=&quot;formula-table&quot;&gt;
+          &lt;tr&gt;&lt;th&gt;Caso&lt;/th&gt;&lt;th&gt;Fórmula&lt;/th&gt;&lt;/tr&gt;
+          &lt;tr&gt;&lt;td&gt;Longitud base&lt;/td&gt;&lt;td&gt;λ₀ = c / fs&lt;/td&gt;&lt;/tr&gt;
+          &lt;tr&gt;&lt;td&gt;Frente (comprimida)&lt;/td&gt;&lt;td&gt;λ&#x27; = (c - vs) / fs&lt;/td&gt;&lt;/tr&gt;
+          &lt;tr&gt;&lt;td&gt;Detrás (estirada)&lt;/td&gt;&lt;td&gt;λ&#x27; = (c + vs) / fs&lt;/td&gt;&lt;/tr&gt;
+          &lt;tr&gt;&lt;td&gt;Período&lt;/td&gt;&lt;td&gt;T = 1 / f&lt;/td&gt;&lt;/tr&gt;
+          &lt;tr&gt;&lt;td&gt;Velocidad de onda&lt;/td&gt;&lt;td&gt;v = λ × f&lt;/td&gt;&lt;/tr&gt;
+        &lt;/table&gt;
+      `},
+      { label: &#x27;Mach y cono&#x27;, content: `
+        &lt;h3&gt;Número de Mach&lt;/h3&gt;
+        &lt;div style=&quot;background:var(--bg3);padding:12px;border-radius:8px;font-family:&#x27;Space Mono&#x27;,monospace;text-align:center;color:var(--accent3);margin:8px 0;&quot;&gt;M = vs / c&lt;/div&gt;
+        &lt;h3&gt;Ángulo del Cono de Mach&lt;/h3&gt;
+        &lt;div style=&quot;background:var(--bg3);padding:12px;border-radius:8px;font-family:&#x27;Space Mono&#x27;,monospace;text-align:center;color:#f87171;margin:8px 0;&quot;&gt;sin(θ) = c / vs = 1/M&lt;/div&gt;
+        &lt;table class=&quot;formula-table&quot;&gt;
+          &lt;tr&gt;&lt;th&gt;Mach&lt;/th&gt;&lt;th&gt;Velocidad&lt;/th&gt;&lt;th&gt;Régimen&lt;/th&gt;&lt;/tr&gt;
+          &lt;tr&gt;&lt;td&gt;&lt; 0.8&lt;/td&gt;&lt;td&gt;&lt; 272 m/s&lt;/td&gt;&lt;td&gt;Subsónico&lt;/td&gt;&lt;/tr&gt;
+          &lt;tr&gt;&lt;td&gt;0.8–1.2&lt;/td&gt;&lt;td&gt;272–408 m/s&lt;/td&gt;&lt;td&gt;Transónico&lt;/td&gt;&lt;/tr&gt;
+          &lt;tr&gt;&lt;td&gt;1.2–5&lt;/td&gt;&lt;td&gt;408–1700 m/s&lt;/td&gt;&lt;td&gt;Supersónico&lt;/td&gt;&lt;/tr&gt;
+          &lt;tr&gt;&lt;td&gt;&gt; 5&lt;/td&gt;&lt;td&gt;&gt; 1700 m/s&lt;/td&gt;&lt;td&gt;Hipersónico&lt;/td&gt;&lt;/tr&gt;
+        &lt;/table&gt;
+      `}
+    ]
+  }
+};
+
+function openModal(type) {
+  const data = modalData[type];
+  if (!data) return;
+  document.getElementById(&#x27;modalTitle&#x27;).textContent = data.title;
+  const tabsEl = document.getElementById(&#x27;modalTabs&#x27;);
+  const bodyEl = document.getElementById(&#x27;modalBody&#x27;);
+  tabsEl.innerHTML = &#x27;&#x27;;
+  bodyEl.innerHTML = &#x27;&#x27;;
+
+  data.tabs.forEach((tab, i) =&gt; {
+    const btn = document.createElement(&#x27;button&#x27;);
+    btn.className = &#x27;modal-tab&#x27; + (i === 0 ? &#x27; active&#x27; : &#x27;&#x27;);
+    btn.textContent = tab.label;
+    btn.onclick = () =&gt; {
+      document.querySelectorAll(&#x27;.modal-tab&#x27;).forEach(b =&gt; b.classList.remove(&#x27;active&#x27;));
+      document.querySelectorAll(&#x27;.tab-content&#x27;).forEach(c =&gt; c.classList.remove(&#x27;active&#x27;));
+      btn.classList.add(&#x27;active&#x27;);
+      document.getElementById(&#x27;tab-&#x27; + i).classList.add(&#x27;active&#x27;);
+    };
+    tabsEl.appendChild(btn);
+
+    const content = document.createElement(&#x27;div&#x27;);
+    content.className = &#x27;tab-content&#x27; + (i === 0 ? &#x27; active&#x27; : &#x27;&#x27;);
+    content.id = &#x27;tab-&#x27; + i;
+    content.innerHTML = tab.content;
+    bodyEl.appendChild(content);
+  });
+
+  document.getElementById(&#x27;modalOverlay&#x27;).classList.add(&#x27;open&#x27;);
+}
+function closeModal() { document.getElementById(&#x27;modalOverlay&#x27;).classList.remove(&#x27;open&#x27;); }
+
+// ===== SCREENSHOT =====
+function takeScreenshot() {
+  html2canvas(document.getElementById(&#x27;mainArea&#x27;), { scale: 2 }).then(canvas =&gt; {
+    const link = document.createElement(&#x27;a&#x27;);
+    link.download = &#x27;doppler-captura-&#x27; + new Date().toISOString().slice(0,19).replace(/:/g,&#x27;-&#x27;) + &#x27;.png&#x27;;
+    link.href = canvas.toDataURL(&#x27;image/png&#x27;);
+    link.click();
+  });
+}
+
+// ===== PDF EXPORT =====
+function exportPDF() {
+  const { vs, fs, c, obsX } = state;
+  const fp = calcFreq();
+  const mach = (Math.abs(vs)/c).toFixed(3);
+  const lambda0 = (c/fs).toFixed(2);
+
+  const content = `
+    &lt;!DOCTYPE html&gt;&lt;html&gt;
+    &lt;head&gt;&lt;meta charset=&quot;UTF-8&quot;&gt;
+    &lt;style&gt;
+      body { font-family: &#x27;Courier New&#x27;, monospace; background: white; color: #1e293b; padding: 40px; }
+      h1 { color: #0077cc; font-size: 28px; border-bottom: 3px solid #0077cc; padding-bottom: 10px; }
+      h2 { color: #6d28d9; font-size: 18px; margin-top: 24px; }
+      .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin: 20px 0; }
+      .card { border: 1px solid #cbd5e1; border-radius: 8px; padding: 16px; }
+      .card-label { font-size: 11px; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 4px; }
+      .card-val { font-size: 24px; font-weight: bold; color: #0077cc; }
+      table { width: 100%; border-collapse: collapse; margin-top: 16px; }
+      th { background: #0077cc; color: white; padding: 10px; text-align: left; font-size: 12px; }
+      td { padding: 8px 10px; border-bottom: 1px solid #e2e8f0; font-size: 12px; }
+      .formula-box { background: #f0f4f8; border-left: 4px solid #0077cc; padding: 16px; margin: 12px 0; font-size: 16px; }
+      .footer { margin-top: 40px; font-size: 10px; color: #94a3b8; text-align: center; border-top: 1px solid #e2e8f0; padding-top: 16px; }
+    &lt;/style&gt;
+    &lt;/head&gt;
+    &lt;body&gt;
+    &lt;h1&gt;🌊 Doppler Studio — Informe de Simulación&lt;/h1&gt;
+    &lt;p style=&quot;color:#64748b;margin-top:-6px;&quot;&gt;Generado el ${new Date().toLocaleString(&#x27;es-CO&#x27;)}&lt;/p&gt;
+
+    &lt;h2&gt;Parámetros de la Simulación&lt;/h2&gt;
+    &lt;div class=&quot;grid&quot;&gt;
+      &lt;div class=&quot;card&quot;&gt;&lt;div class=&quot;card-label&quot;&gt;Velocidad de la Fuente (vs)&lt;/div&gt;&lt;div class=&quot;card-val&quot;&gt;${vs} m/s&lt;/div&gt;&lt;/div&gt;
+      &lt;div class=&quot;card&quot;&gt;&lt;div class=&quot;card-label&quot;&gt;Frecuencia de la Fuente (fs)&lt;/div&gt;&lt;div class=&quot;card-val&quot;&gt;${fs} Hz&lt;/div&gt;&lt;/div&gt;
+      &lt;div class=&quot;card&quot;&gt;&lt;div class=&quot;card-label&quot;&gt;Velocidad del Sonido (c)&lt;/div&gt;&lt;div class=&quot;card-val&quot;&gt;${c} m/s&lt;/div&gt;&lt;/div&gt;
+      &lt;div class=&quot;card&quot;&gt;&lt;div class=&quot;card-label&quot;&gt;Posición del Observador&lt;/div&gt;&lt;div class=&quot;card-val&quot;&gt;${obsX} m&lt;/div&gt;&lt;/div&gt;
+    &lt;/div&gt;
+
+    &lt;h2&gt;Resultados Calculados&lt;/h2&gt;
+    &lt;div class=&quot;grid&quot;&gt;
+      &lt;div class=&quot;card&quot;&gt;&lt;div class=&quot;card-label&quot;&gt;Frecuencia Percibida (f&#x27;)&lt;/div&gt;&lt;div class=&quot;card-val&quot; style=&quot;color:#7c3aed&quot;&gt;${fp&gt;9999?&#x27;∞&#x27;:Math.round(fp)} Hz&lt;/div&gt;&lt;/div&gt;
+      &lt;div class=&quot;card&quot;&gt;&lt;div class=&quot;card-label&quot;&gt;Número de Mach&lt;/div&gt;&lt;div class=&quot;card-val&quot; style=&quot;color:#d97706&quot;&gt;${mach}&lt;/div&gt;&lt;/div&gt;
+      &lt;div class=&quot;card&quot;&gt;&lt;div class=&quot;card-label&quot;&gt;Longitud de Onda Base (λ₀)&lt;/div&gt;&lt;div class=&quot;card-val&quot;&gt;${lambda0} m&lt;/div&gt;&lt;/div&gt;
+      &lt;div class=&quot;card&quot;&gt;&lt;div class=&quot;card-label&quot;&gt;Corrimiento&lt;/div&gt;&lt;div class=&quot;card-val&quot; style=&quot;color:${fp&gt;fs?&#x27;#2563eb&#x27;:&#x27;#dc2626&#x27;}&quot;&gt;${fp&gt;fs?&#x27;BLUESHIFT&#x27;:fp&lt;fs?&#x27;REDSHIFT&#x27;:&#x27;NEUTRO&#x27;}&lt;/div&gt;&lt;/div&gt;
+    &lt;/div&gt;
+
+    &lt;h2&gt;Modelo Matemático&lt;/h2&gt;
+    &lt;div class=&quot;formula-box&quot;&gt;f&#x27; = fs × (c ± vo) / (c ∓ vs)&lt;/div&gt;
+    &lt;div class=&quot;formula-box&quot;&gt;f&#x27; = ${fs} × (${c}) / (${c} - ${vs}) = ${fp&gt;9999?&#x27;∞&#x27;:Math.round(fp)} Hz&lt;/div&gt;
+
+    &lt;h2&gt;Tabla de Fórmulas&lt;/h2&gt;
+    &lt;table&gt;
+      &lt;tr&gt;&lt;th&gt;Fórmula&lt;/th&gt;&lt;th&gt;Descripción&lt;/th&gt;&lt;th&gt;Valor&lt;/th&gt;&lt;/tr&gt;
+      &lt;tr&gt;&lt;td&gt;f&#x27; = fs·(c+vo)/(c-vs)&lt;/td&gt;&lt;td&gt;Frecuencia percibida&lt;/td&gt;&lt;td&gt;${fp&gt;9999?&#x27;∞&#x27;:Math.round(fp)} Hz&lt;/td&gt;&lt;/tr&gt;
+      &lt;tr&gt;&lt;td&gt;M = vs / c&lt;/td&gt;&lt;td&gt;Número de Mach&lt;/td&gt;&lt;td&gt;${mach}&lt;/td&gt;&lt;/tr&gt;
+      &lt;tr&gt;&lt;td&gt;λ₀ = c / fs&lt;/td&gt;&lt;td&gt;Longitud de onda base&lt;/td&gt;&lt;td&gt;${lambda0} m&lt;/td&gt;&lt;/tr&gt;
+      &lt;tr&gt;&lt;td&gt;λ&#x27; = (c-vs)/fs&lt;/td&gt;&lt;td&gt;Longitud de onda frente&lt;/td&gt;&lt;td&gt;${((c-vs)/fs).toFixed(2)} m&lt;/td&gt;&lt;/tr&gt;
+      &lt;tr&gt;&lt;td&gt;T = 1/fs&lt;/td&gt;&lt;td&gt;Período de la fuente&lt;/td&gt;&lt;td&gt;${(1/fs*1000).toFixed(2)} ms&lt;/td&gt;&lt;/tr&gt;
+      &lt;tr&gt;&lt;td&gt;θ = arcsin(c/vs)&lt;/td&gt;&lt;td&gt;Ángulo cono de Mach&lt;/td&gt;&lt;td&gt;${Math.abs(vs)&gt;=c?(Math.asin(c/Math.abs(vs))*180/Math.PI).toFixed(1)+&#x27;°&#x27;:&#x27;N/A (sub-Mach)&#x27;}&lt;/td&gt;&lt;/tr&gt;
+    &lt;/table&gt;
+
+    &lt;div class=&quot;footer&quot;&gt;Doppler Studio v3.0 — Simulador Educativo del Efecto Doppler — ${new Date().getFullYear()}&lt;/div&gt;
+    &lt;/body&gt;&lt;/html&gt;
+  `;
+
+  const blob = new Blob([content], { type: &#x27;text/html&#x27; });
+  const url = URL.createObjectURL(blob);
+  const win = window.open(url, &#x27;_blank&#x27;);
+  if (win) {
+    win.onload = () =&gt; {
+      setTimeout(() =&gt; { win.print(); }, 500);
+    };
+  }
+}
+
+function toggleView() {}
+
+// ===== OBSERVER DRAG =====
+function getObsScreenPos() {
+  const W = canvas.offsetWidth;
+  const H = canvas.offsetHeight;
+  return {
+    x: W / 2 + state.obsX * state.zoom,
+    y: H / 2 + state.obsY * state.zoom
+  };
+}
+
+function getCanvasPoint(clientX, clientY) {
+  const rect = canvas.getBoundingClientRect();
+  return {
+    x: clientX - rect.left,
+    y: clientY - rect.top
+  };
+}
+
+function isNearObserver(px, py) {
+  const pos = getObsScreenPos();
+  const dx = px - pos.x;
+  const dy = py - pos.y;
+  return Math.sqrt(dx * dx + dy * dy) &lt; 32; // 32px hit area
+}
+
+function startObsDrag(px, py) {
+  if (!isNearObserver(px, py)) return false;
+  obsDragging = true;
+  const pos = getObsScreenPos();
+  obsDragOffsetX = px - pos.x;
+  obsDragOffsetY = py - pos.y;
+  canvas.style.cursor = &#x27;grabbing&#x27;;
+  return true;
+}
+
+function moveObsDrag(px, py) {
+  if (!obsDragging) return;
+  const W = canvas.offsetWidth;
+  const H = canvas.offsetHeight;
+  const cx = W / 2;
+  const cy = H / 2;
+  const newX = (px - obsDragOffsetX - cx) / state.zoom;
+  const newY = (py - obsDragOffsetY - cy) / state.zoom;
+  // Clamp within canvas bounds
+  state.obsX = Math.max(-cx / state.zoom, Math.min(cx / state.zoom, newX));
+  state.obsY = Math.max(-cy / state.zoom, Math.min(cy / state.zoom, newY));
+  // Sync slider (X axis only for the slider)
+  const sliderVal = Math.max(-300, Math.min(300, Math.round(state.obsX)));
+  const slider = document.getElementById(&#x27;obsXSlider&#x27;);
+  if (slider) { slider.value = sliderVal; }
+  document.getElementById(&#x27;obsXDisplay&#x27;).textContent = Math.round(state.obsX) + &#x27; m&#x27;;
+}
+
+function endObsDrag() {
+  obsDragging = false;
+  canvas.style.cursor = &#x27;default&#x27;;
+}
+
+// Mouse events
+canvas.addEventListener(&#x27;mousedown&#x27;, e =&gt; {
+  const p = getCanvasPoint(e.clientX, e.clientY);
+  if (startObsDrag(p.x, p.y)) e.preventDefault();
+});
+canvas.addEventListener(&#x27;mousemove&#x27;, e =&gt; {
+  const p = getCanvasPoint(e.clientX, e.clientY);
+  if (obsDragging) {
+    moveObsDrag(p.x, p.y);
+  } else {
+    canvas.style.cursor = isNearObserver(p.x, p.y) ? &#x27;grab&#x27; : &#x27;default&#x27;;
+  }
+});
+canvas.addEventListener(&#x27;mouseup&#x27;, endObsDrag);
+canvas.addEventListener(&#x27;mouseleave&#x27;, endObsDrag);
+
+// Touch events (mobile)
+canvas.addEventListener(&#x27;touchstart&#x27;, e =&gt; {
+  const t = e.touches[0];
+  const p = getCanvasPoint(t.clientX, t.clientY);
+  if (startObsDrag(p.x, p.y)) e.preventDefault();
+}, { passive: false });
+canvas.addEventListener(&#x27;touchmove&#x27;, e =&gt; {
+  if (!obsDragging) return;
+  e.preventDefault();
+  const t = e.touches[0];
+  const p = getCanvasPoint(t.clientX, t.clientY);
+  moveObsDrag(p.x, p.y);
+}, { passive: false });
+canvas.addEventListener(&#x27;touchend&#x27;, endObsDrag);
+
+// ===== COMPARTIR ═════════════════════════════════════════
+function shareLink() {
+  const { vs, fs, c, obsX } = state;
+  const base = window.location.href.split(&#x27;?&#x27;)[0];
+  const params = new URLSearchParams({ vs, fs, c, obsX });
+  const url = base + &#x27;?&#x27; + params.toString();
+  if (navigator.clipboard &amp;&amp; navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(url).then(() =&gt; showToast(&#x27;🔗 ¡Enlace copiado al portapapeles!&#x27;));
+  } else {
+    const ta = document.createElement(&#x27;textarea&#x27;);
+    ta.value = url;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand(&#x27;copy&#x27;);
+    document.body.removeChild(ta);
+    showToast(&#x27;🔗 ¡Enlace copiado al portapapeles!&#x27;);
+  }
+}
+
+function showToast(msg, dur = 2800) {
+  const t = document.getElementById(&#x27;toast&#x27;);
+  t.textContent = msg;
+  t.classList.add(&#x27;show&#x27;);
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() =&gt; t.classList.remove(&#x27;show&#x27;), dur);
+}
+
+// Cargar parámetros desde URL al iniciar
+(function loadFromURL() {
+  const p = new URLSearchParams(window.location.search);
+  if (p.has(&#x27;vs&#x27;)) { state.vs = parseInt(p.get(&#x27;vs&#x27;)); const el = document.getElementById(&#x27;vsSlider&#x27;); if(el) el.value = state.vs; document.getElementById(&#x27;vsDisplay&#x27;).textContent = state.vs + &#x27; m/s&#x27;; }
+  if (p.has(&#x27;fs&#x27;)) { state.fs = parseInt(p.get(&#x27;fs&#x27;)); const el = document.getElementById(&#x27;fsSlider&#x27;); if(el) el.value = state.fs; document.getElementById(&#x27;fsDisplay&#x27;).textContent = state.fs + &#x27; Hz&#x27;; }
+  if (p.has(&#x27;c&#x27;))  { state.c  = parseInt(p.get(&#x27;c&#x27;));  const el = document.getElementById(&#x27;cSlider&#x27;);  if(el) el.value = state.c;  document.getElementById(&#x27;cDisplay&#x27;).textContent  = state.c  + &#x27; m/s&#x27;; }
+  if (p.has(&#x27;obsX&#x27;)){ state.obsX = parseInt(p.get(&#x27;obsX&#x27;)); const el = document.getElementById(&#x27;obsXSlider&#x27;); if(el) el.value = state.obsX; document.getElementById(&#x27;obsXDisplay&#x27;).textContent = state.obsX + &#x27; m&#x27;; }
+})();
+
+// ===== GRABACIÓN DE VIDEO ══════════════════════════════════
+let mediaRecorder = null;
+let recChunks = [];
+let recStartTime = null;
+let recTimerInterval = null;
+
+// Canvas de composición: simulación + overlay de datos
+let recCanvas = null;
+let recCtx = null;
+
+function buildRecCanvas() {
+  recCanvas = document.createElement(&#x27;canvas&#x27;);
+  // Mismas dimensiones que el canvas principal
+  recCanvas.width  = canvas.width;
+  recCanvas.height = canvas.height;
+  recCtx = recCanvas.getContext(&#x27;2d&#x27;);
+}
+
+function drawOverlay() {
+  if (!recCanvas) return;
+  const W = recCanvas.width  / window.devicePixelRatio;
+  const H = recCanvas.height / window.devicePixelRatio;
+  recCtx.save();
+  recCtx.scale(window.devicePixelRatio, window.devicePixelRatio);
+
+  // Copiar frame actual del canvas de simulación
+  recCtx.drawImage(canvas, 0, 0, W, H);
+
+  // ── Panel de datos (esquina superior izquierda) ──
+  const pad = 14;
+  const bw = 260, bh = 130;
+  recCtx.fillStyle = &#x27;rgba(10,13,20,0.82)&#x27;;
+  recCtx.beginPath();
+  recCtx.roundRect(pad, pad, bw, bh, 10);
+  recCtx.fill();
+  recCtx.strokeStyle = &#x27;rgba(0,212,255,0.4)&#x27;;
+  recCtx.lineWidth = 1;
+  recCtx.stroke();
+
+  const fp = calcFreq();
+  const mach = Math.abs(state.vs) / state.c;
+  const lambda0 = (state.c / state.fs).toFixed(2);
+  const shiftTxt = mach &gt;= 1 ? &#x27;BOOM&#x27; : fp &gt; state.fs + 5 ? &#x27;BLUESHIFT&#x27; : fp &lt; state.fs - 5 ? &#x27;REDSHIFT&#x27; : &#x27;NEUTRO&#x27;;
+  const shiftCol = mach &gt;= 1 ? &#x27;#ef4444&#x27; : fp &gt; state.fs + 5 ? &#x27;#60a5fa&#x27; : fp &lt; state.fs - 5 ? &#x27;#f87171&#x27; : &#x27;#94a3b8&#x27;;
+
+  const rows = [
+    [&#x27;vs  (fuente)&#x27;,    state.vs + &#x27; m/s&#x27;,    &#x27;#f59e0b&#x27;],
+    [&#x27;fs  (emisión)&#x27;,   state.fs + &#x27; Hz&#x27;,      &#x27;#a78bfa&#x27;],
+    [&quot;f&#x27;  (percibida)&quot;, (fp &gt; 9999 ? &#x27;\u221e&#x27; : Math.round(fp)) + &#x27; Hz&#x27;, &#x27;#00d4ff&#x27;],
+    [&#x27;c   (sonido)&#x27;,    state.c + &#x27; m/s&#x27;,      &#x27;#10b981&#x27;],
+    [&#x27;Mach&#x27;,           mach.toFixed(3),        &#x27;#f59e0b&#x27;],
+    [&#x27;Shift&#x27;,          shiftTxt,               shiftCol],
+  ];
+
+  recCtx.font = &#x27;bold 10px &quot;Space Mono&quot;, monospace&#x27;;
+  recCtx.fillStyle = &#x27;#00d4ff&#x27;;
+  recCtx.fillText(&#x27;DOPPLER STUDIO — TELEMETRÍA&#x27;, pad + 10, pad + 18);
+
+  recCtx.font = &#x27;11px &quot;Space Mono&quot;, monospace&#x27;;
+  rows.forEach(([label, val, col], i) =&gt; {
+    const y = pad + 36 + i * 16;
+    recCtx.fillStyle = &#x27;#64748b&#x27;;
+    recCtx.fillText(label, pad + 10, y);
+    recCtx.fillStyle = col;
+    recCtx.fillText(val, pad + 145, y);
+  });
+
+  // ── Timecode ──
+  if (recStartTime) {
+    const elapsed = Math.floor((Date.now() - recStartTime) / 1000);
+    const mm = String(Math.floor(elapsed / 60)).padStart(2,&#x27;0&#x27;);
+    const ss = String(elapsed % 60).padStart(2,&#x27;0&#x27;);
+    recCtx.font = &#x27;bold 11px &quot;Space Mono&quot;, monospace&#x27;;
+    recCtx.fillStyle = &#x27;#ef4444&#x27;;
+    recCtx.fillText(&#x27;● REC &#x27; + mm + &#x27;:&#x27; + ss, W - 100, pad + 18);
+  }
+
+  recCtx.restore();
+}
+
+function toggleRecord() {
+  if (mediaRecorder &amp;&amp; mediaRecorder.state === &#x27;recording&#x27;) {
+    stopRecording();
+  } else {
+    startRecording();
+  }
+}
+
+function startRecording() {
+  buildRecCanvas();
+  const fps = 30;
+  let rafId;
+
+  function captureFrame() {
+    drawOverlay();
+    rafId = requestAnimationFrame(captureFrame);
+  }
+  captureFrame();
+
+  const stream = recCanvas.captureStream(fps);
+  recChunks = [];
+  recStartTime = Date.now();
+
+  // Preferir mp4/h264 si está disponible, sino webm
+  const mimeType = MediaRecorder.isTypeSupported(&#x27;video/mp4;codecs=h264&#x27;)
+    ? &#x27;video/mp4;codecs=h264&#x27;
+    : MediaRecorder.isTypeSupported(&#x27;video/webm;codecs=vp9&#x27;)
+    ? &#x27;video/webm;codecs=vp9&#x27;
+    : &#x27;video/webm&#x27;;
+
+  mediaRecorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 4_000_000 });
+  mediaRecorder.ondataavailable = e =&gt; { if (e.data.size &gt; 0) recChunks.push(e.data); };
+  mediaRecorder.onstop = () =&gt; {
+    cancelAnimationFrame(rafId);
+    const blob = new Blob(recChunks, { type: mimeType });
+    const url  = URL.createObjectURL(blob);
+    const a    = document.createElement(&#x27;a&#x27;);
+    const ext  = mimeType.startsWith(&#x27;video/mp4&#x27;) ? &#x27;mp4&#x27; : &#x27;webm&#x27;;
+    a.download = &#x27;doppler-sim-&#x27; + new Date().toISOString().slice(0,19).replace(/[T:]/g,&#x27;-&#x27;) + &#x27;.&#x27; + ext;
+    a.href = url;
+    a.click();
+    setTimeout(() =&gt; URL.revokeObjectURL(url), 5000);
+    showToast(&#x27;🎬 Video guardado correctamente&#x27;);
+  };
+
+  mediaRecorder.start(100);
+
+  // UI feedback
+  const btn = document.getElementById(&#x27;recordBtn&#x27;);
+  btn.textContent = &#x27;⏹ Detener&#x27;;
+  btn.style.color = &#x27;#ef4444&#x27;;
+  btn.style.borderColor = &#x27;#ef4444&#x27;;
+  document.getElementById(&#x27;recBadge&#x27;).classList.add(&#x27;on&#x27;);
+
+  // Timer en badge
+  recTimerInterval = setInterval(() =&gt; {
+    const elapsed = Math.floor((Date.now() - recStartTime) / 1000);
+    const mm = String(Math.floor(elapsed / 60)).padStart(2,&#x27;0&#x27;);
+    const ss = String(elapsed % 60).padStart(2,&#x27;0&#x27;);
+    document.getElementById(&#x27;recTimer&#x27;).textContent = &#x27;REC &#x27; + mm + &#x27;:&#x27; + ss;
+  }, 1000);
+}
+
+function stopRecording() {
+  if (!mediaRecorder) return;
+  mediaRecorder.stop();
+  clearInterval(recTimerInterval);
+  recStartTime = null;
+  document.getElementById(&#x27;recBadge&#x27;).classList.remove(&#x27;on&#x27;);
+  const btn = document.getElementById(&#x27;recordBtn&#x27;);
+  btn.textContent = &#x27;⏺ Grabar&#x27;;
+  btn.style.color = &#x27;&#x27;;
+  btn.style.borderColor = &#x27;&#x27;;
+}
+
+// ===== START =====
+updateSimButtons();
+requestAnimationFrame(drawRadar);
+&lt;/script&gt;
+&lt;/body&gt;
+&lt;/html&gt;
+"></iframe>
+  </div>
+</section>
+
+<div class="section-divider"></div>
+
+<!-- ════════════════ S6: APLICACIONES ════════════════ -->
+<section id="s6" class="section reveal">
+  <div class="sec-head">
+    <span class="sec-num">06 —</span>
+    <h2 class="sec-title"><span class="hl-lime">Aplicaciones</span> del Efecto Doppler</h2>
+  </div>
+
+  <div class="cards-grid">
+    <div class="ccard lime-accent">
+      <div class="ccard-icon">🚨</div>
+      <div class="ccard-title">Radar de velocidad</div>
+      <div class="ccard-body">La policía usa el Efecto Doppler para medir la velocidad de vehículos con <strong>precisión milimétrica</strong>. Emite ondas de radio y mide el corrimiento de las reflejadas.</div>
+    </div>
+    <div class="ccard cyan-accent">
+      <div class="ccard-icon">❤️</div>
+      <div class="ccard-title">Ecografía Doppler</div>
+      <div class="ccard-body">Permite visualizar el <strong>flujo sanguíneo</strong> en tiempo real. El corrimiento Doppler del ultrasonido indica dirección y velocidad de los glóbulos rojos.</div>
+    </div>
+    <div class="ccard rose-accent">
+      <div class="ccard-icon">🌧</div>
+      <div class="ccard-title">Radar meteorológico</div>
+      <div class="ccard-body">Mide la <strong>velocidad del viento</strong> dentro de tormentas y detecta tornados. El corrimiento Doppler de las gotas de agua revela su movimiento.</div>
+    </div>
+    <div class="ccard amber-accent">
+      <div class="ccard-icon">🌌</div>
+      <div class="ccard-title">Astronomía</div>
+      <div class="ccard-body">El <strong>redshift de galaxias</strong> demostró la expansión del universo. También se usa para detectar planetas exosolares por las variaciones de velocidad radial de estrellas.</div>
+    </div>
+    <div class="ccard lime-accent">
+      <div class="ccard-icon">🛸</div>
+      <div class="ccard-title">Sonar submarino</div>
+      <div class="ccard-body">Detección y seguimiento de objetos subacuáticos. El Doppler acústico mide la <strong>velocidad de corrientes</strong> oceánicas y de submarinos.</div>
+    </div>
+    <div class="ccard cyan-accent">
+      <div class="ccard-icon">📡</div>
+      <div class="ccard-title">GPS y comunicaciones</div>
+      <div class="ccard-body">Los satélites GPS aplican <strong>corrección Doppler relativista</strong> para mantener precisión. También es clave en comunicaciones con sondas espaciales.</div>
+    </div>
+  </div>
+</section>
+
+<div class="section-divider"></div>
+
+<!-- ════════════════ S7: QUIZ ════════════════ -->
+<section id="s7" class="section reveal">
+  <div class="sec-head">
+    <span class="sec-num">07 —</span>
+    <h2 class="sec-title">Pon a prueba tu <span class="hl-rose">Conocimiento</span></h2>
+  </div>
+
+  <div class="quiz-container">
+    <div id="quizContent"></div>
+  </div>
+</section>
+
+<div class="section-divider"></div>
+
+<!-- ════════════════ S8: GLOSARIO ════════════════ -->
+<section id="s8" class="section reveal">
+  <div class="sec-head">
+    <span class="sec-num">08 —</span>
+    <h2 class="sec-title">Glosario <span class="hl-amber">de Términos</span></h2>
+  </div>
+
+  <div class="glossary-grid">
+    <div class="gloss-item">
+      <div class="gloss-term">Efecto Doppler</div>
+      <div class="gloss-def">Cambio aparente de frecuencia de una onda por movimiento relativo entre fuente y observador.</div>
+    </div>
+    <div class="gloss-item">
+      <div class="gloss-term">Blueshift</div>
+      <div class="gloss-def">Corrimiento al azul. Aumento de frecuencia percibida cuando la fuente se acerca al observador.</div>
+    </div>
+    <div class="gloss-item">
+      <div class="gloss-term">Redshift</div>
+      <div class="gloss-def">Corrimiento al rojo. Disminución de frecuencia percibida cuando la fuente se aleja del observador.</div>
+    </div>
+    <div class="gloss-item">
+      <div class="gloss-term">Número de Mach (M)</div>
+      <div class="gloss-def">Razón entre la velocidad de la fuente y la velocidad del sonido: M = vₛ / c.</div>
+    </div>
+    <div class="gloss-item">
+      <div class="gloss-term">Cono de Mach</div>
+      <div class="gloss-def">Forma cónica de la onda de choque que se produce cuando M ≥ 1. El semiángulo es θ = arcsin(1/M).</div>
+    </div>
+    <div class="gloss-item">
+      <div class="gloss-term">Boom sónico</div>
+      <div class="gloss-def">Explosión acústica producida cuando el frente del cono de Mach alcanza al observador.</div>
+    </div>
+    <div class="gloss-item">
+      <div class="gloss-term">Frente de onda</div>
+      <div class="gloss-def">Superficie de igual fase de una onda que se propaga. En el sonido son superficies esféricas concéntricas.</div>
+    </div>
+    <div class="gloss-item">
+      <div class="gloss-term">Frecuencia percibida (f′)</div>
+      <div class="gloss-def">Frecuencia que escucha el observador, modificada por el movimiento relativo respecto a la fuente.</div>
+    </div>
+    <div class="gloss-item">
+      <div class="gloss-term">Longitud de onda (λ)</div>
+      <div class="gloss-def">Distancia entre dos frentes de onda consecutivos. Se comprime adelante y estira detrás en el Doppler.</div>
+    </div>
+    <div class="gloss-item">
+      <div class="gloss-term">Velocidad del sonido (c)</div>
+      <div class="gloss-def">~340 m/s a 20°C al nivel del mar. Varía con temperatura, altitud y medio material.</div>
+    </div>
+    <div class="gloss-item">
+      <div class="gloss-term">Onda de choque</div>
+      <div class="gloss-def">Discontinuidad abrupta de presión que se forma cuando un objeto supera la velocidad del sonido.</div>
+    </div>
+    <div class="gloss-item">
+      <div class="gloss-term">Régimen supersónico</div>
+      <div class="gloss-def">Vuelo o movimiento a velocidades mayores que la velocidad del sonido (M &gt; 1). Genera boom sónico.</div>
+    </div>
+  </div>
+</section>
+
+<div class="section-divider"></div>
+
+<!-- ════════════════ S9: TABLA DE FÓRMULAS ════════════════ -->
+<section id="s9" class="section reveal">
+  <div class="sec-head">
+    <span class="sec-num">09 —</span>
+    <h2 class="sec-title">Tabla de <span class="hl-cyan">Fórmulas</span></h2>
+  </div>
+
+  <div class="sim-box">
+    <div class="sim-topbar">
+      <span class="sim-tag cyan">REF_01 · Fórmulas del Efecto Doppler — Referencia Completa</span>
+      <div class="sim-dots">
+        <div class="sdot r"></div><div class="sdot y"></div><div class="sdot g"></div>
+      </div>
+    </div>
+    <div class="sim-body" style="padding:0;">
+      <table style="width:100%;border-collapse:collapse;font-size:0.88rem;">
+        <thead>
+          <tr style="background:rgba(53,212,255,0.07);border-bottom:1px solid rgba(53,212,255,0.2);">
+            <th style="padding:1rem 1.4rem;text-align:left;font-family:var(--font-mono);font-size:0.58rem;letter-spacing:0.16em;text-transform:uppercase;color:var(--cyan);font-weight:400;">Fórmula</th>
+            <th style="padding:1rem 1.4rem;text-align:left;font-family:var(--font-mono);font-size:0.58rem;letter-spacing:0.16em;text-transform:uppercase;color:var(--cyan);font-weight:400;">Nombre</th>
+            <th style="padding:1rem 1.4rem;text-align:left;font-family:var(--font-mono);font-size:0.58rem;letter-spacing:0.16em;text-transform:uppercase;color:var(--cyan);font-weight:400;">Variables</th>
+            <th style="padding:1rem 1.4rem;text-align:left;font-family:var(--font-mono);font-size:0.58rem;letter-spacing:0.16em;text-transform:uppercase;color:var(--cyan);font-weight:400;">Cuándo usarla</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr style="border-bottom:1px solid var(--border);">
+            <td style="padding:1rem 1.4rem;font-family:var(--font-mono);font-size:0.95rem;color:var(--amber);">f′ = fₛ · (c ± vₒ) / (c ∓ vₛ)</td>
+            <td style="padding:1rem 1.4rem;color:var(--text);font-weight:500;">Doppler general</td>
+            <td style="padding:1rem 1.4rem;color:var(--text-mid);font-size:0.82rem;">fₛ frec. fuente · vₒ vel. observador · vₛ vel. fuente · c vel. sonido</td>
+            <td style="padding:1rem 1.4rem;color:var(--text-mid);font-size:0.82rem;">Fuente y observador en movimiento simultáneo</td>
+          </tr>
+          <tr style="border-bottom:1px solid var(--border);background:rgba(255,255,255,0.015);">
+            <td style="padding:1rem 1.4rem;font-family:var(--font-mono);font-size:0.95rem;color:var(--amber);">f′ = fₛ · c / (c − vₛ)</td>
+            <td style="padding:1rem 1.4rem;color:var(--text);font-weight:500;">Fuente se acerca</td>
+            <td style="padding:1rem 1.4rem;color:var(--text-mid);font-size:0.82rem;">vₒ = 0 · vₛ positivo</td>
+            <td style="padding:1rem 1.4rem;color:var(--text-mid);font-size:0.82rem;">Observador quieto, fuente avanza hacia él</td>
+          </tr>
+          <tr style="border-bottom:1px solid var(--border);">
+            <td style="padding:1rem 1.4rem;font-family:var(--font-mono);font-size:0.95rem;color:var(--amber);">f′ = fₛ · c / (c + vₛ)</td>
+            <td style="padding:1rem 1.4rem;color:var(--text);font-weight:500;">Fuente se aleja</td>
+            <td style="padding:1rem 1.4rem;color:var(--text-mid);font-size:0.82rem;">vₒ = 0 · vₛ positivo</td>
+            <td style="padding:1rem 1.4rem;color:var(--text-mid);font-size:0.82rem;">Observador quieto, fuente se aleja</td>
+          </tr>
+          <tr style="border-bottom:1px solid var(--border);background:rgba(255,255,255,0.015);">
+            <td style="padding:1rem 1.4rem;font-family:var(--font-mono);font-size:0.95rem;color:var(--amber);">f′ = fₛ · (c + vₒ) / c</td>
+            <td style="padding:1rem 1.4rem;color:var(--text);font-weight:500;">Observador se acerca</td>
+            <td style="padding:1rem 1.4rem;color:var(--text-mid);font-size:0.82rem;">vₛ = 0 · vₒ hacia la fuente</td>
+            <td style="padding:1rem 1.4rem;color:var(--text-mid);font-size:0.82rem;">Fuente quieta, observador avanza hacia ella</td>
+          </tr>
+          <tr style="border-bottom:1px solid var(--border);">
+            <td style="padding:1rem 1.4rem;font-family:var(--font-mono);font-size:0.95rem;color:var(--lime);">M = vₛ / c</td>
+            <td style="padding:1rem 1.4rem;color:var(--text);font-weight:500;">Número de Mach</td>
+            <td style="padding:1rem 1.4rem;color:var(--text-mid);font-size:0.82rem;">vₛ vel. objeto · c vel. sonido</td>
+            <td style="padding:1rem 1.4rem;color:var(--text-mid);font-size:0.82rem;">Clasificar régimen de movimiento</td>
+          </tr>
+          <tr style="border-bottom:1px solid var(--border);background:rgba(255,255,255,0.015);">
+            <td style="padding:1rem 1.4rem;font-family:var(--font-mono);font-size:0.95rem;color:var(--lime);">sin θ = c / vₛ = 1/M</td>
+            <td style="padding:1rem 1.4rem;color:var(--text);font-weight:500;">Ángulo cono de Mach</td>
+            <td style="padding:1rem 1.4rem;color:var(--text-mid);font-size:0.82rem;">θ semiángulo del cono · M número de Mach</td>
+            <td style="padding:1rem 1.4rem;color:var(--text-mid);font-size:0.82rem;">Solo cuando M ≥ 1</td>
+          </tr>
+          <tr style="border-bottom:1px solid var(--border);">
+            <td style="padding:1rem 1.4rem;font-family:var(--font-mono);font-size:0.95rem;color:var(--cyan);">λ₀ = c / fₛ</td>
+            <td style="padding:1rem 1.4rem;color:var(--text);font-weight:500;">Longitud de onda base</td>
+            <td style="padding:1rem 1.4rem;color:var(--text-mid);font-size:0.82rem;">c vel. sonido · fₛ frec. fuente</td>
+            <td style="padding:1rem 1.4rem;color:var(--text-mid);font-size:0.82rem;">Fuente y observador en reposo</td>
+          </tr>
+          <tr style="border-bottom:1px solid var(--border);background:rgba(255,255,255,0.015);">
+            <td style="padding:1rem 1.4rem;font-family:var(--font-mono);font-size:0.95rem;color:var(--cyan);">λ′ = (c − vₛ) / fₛ</td>
+            <td style="padding:1rem 1.4rem;color:var(--text);font-weight:500;">λ comprimida (frente)</td>
+            <td style="padding:1rem 1.4rem;color:var(--text-mid);font-size:0.82rem;">vₛ hacia el observador</td>
+            <td style="padding:1rem 1.4rem;color:var(--text-mid);font-size:0.82rem;">Lado delantero de la fuente en movimiento</td>
+          </tr>
+          <tr style="border-bottom:1px solid var(--border);">
+            <td style="padding:1rem 1.4rem;font-family:var(--font-mono);font-size:0.95rem;color:var(--cyan);">λ′ = (c + vₛ) / fₛ</td>
+            <td style="padding:1rem 1.4rem;color:var(--text);font-weight:500;">λ estirada (atrás)</td>
+            <td style="padding:1rem 1.4rem;color:var(--text-mid);font-size:0.82rem;">vₛ alejándose del observador</td>
+            <td style="padding:1rem 1.4rem;color:var(--text-mid);font-size:0.82rem;">Lado trasero de la fuente en movimiento</td>
+          </tr>
+          <tr style="border-bottom:1px solid var(--border);background:rgba(255,255,255,0.015);">
+            <td style="padding:1rem 1.4rem;font-family:var(--font-mono);font-size:0.95rem;color:var(--rose);">Δf = f′ − fₛ</td>
+            <td style="padding:1rem 1.4rem;color:var(--text);font-weight:500;">Corrimiento de frecuencia</td>
+            <td style="padding:1rem 1.4rem;color:var(--text-mid);font-size:0.82rem;">f′ frec. percibida · fₛ frec. emitida</td>
+            <td style="padding:1rem 1.4rem;color:var(--text-mid);font-size:0.82rem;">Medir la diferencia total entre emitida y percibida</td>
+          </tr>
+          <tr>
+            <td style="padding:1rem 1.4rem;font-family:var(--font-mono);font-size:0.95rem;color:var(--rose);">T = 1 / f</td>
+            <td style="padding:1rem 1.4rem;color:var(--text);font-weight:500;">Período</td>
+            <td style="padding:1rem 1.4rem;color:var(--text-mid);font-size:0.82rem;">T período [s] · f frecuencia [Hz]</td>
+            <td style="padding:1rem 1.4rem;color:var(--text-mid);font-size:0.82rem;">Tiempo entre frentes de onda consecutivos</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="chips-row reveal" style="margin-top:0;">
+    <div class="chip-block">
+      <span class="chip-icon">➕</span>
+      <div class="chip-text">
+        <strong>Signo + en (c ± vₒ)</strong>
+        Cuando el observador se mueve hacia la fuente. La frecuencia percibida aumenta.
+      </div>
+    </div>
+    <div class="chip-block">
+      <span class="chip-icon">➖</span>
+      <div class="chip-text">
+        <strong>Signo − en (c ∓ vₛ)</strong>
+        Cuando la fuente se mueve hacia el observador. El denominador disminuye y f′ sube.
+      </div>
+    </div>
+    <div class="chip-block">
+      <span class="chip-icon">⚠️</span>
+      <div class="chip-text">
+        <strong>Condición de boom sónico</strong>
+        Cuando vₛ ≥ c, el denominador (c − vₛ) ≤ 0. La fórmula clásica no aplica: se forma el cono de Mach.
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="section-divider"></div>
+
+<!-- FOOTER -->
+<footer>
+  <div style="font-family:var(--font-mono);font-size:0.6rem;letter-spacing:0.25em;color:var(--text-dim);text-transform:uppercase;margin-bottom:1rem;">
+    Cuadernillo Interactivo · 2025
+  </div>
+  <p>Elaborado por <strong>Mariana Alzate · Manuela Foronda · Camila Marín</strong></p>
+  <p style="margin-top:0.5rem;opacity:0.5;">Efecto Doppler</p>
+</footer>
+
+<script>
+// ══════════════════════════════
+// NAV DOTS
+// ══════════════════════════════
+const sections = ['s0','s1','s2','s3','s4','s5','s6','s7','s8','s9'];
+function scrollToSection(i) {
+  document.getElementById(sections[i]).scrollIntoView({ behavior:'smooth' });
+}
+const dots = document.querySelectorAll('.nav-dot');
+const io = new IntersectionObserver(entries => {
+  entries.forEach(e => {
+    if (e.isIntersecting) {
+      const idx = sections.indexOf(e.target.id);
+      if (idx >= 0) { dots.forEach(d => d.classList.remove('active')); dots[idx]?.classList.add('active'); }
+    }
+  });
+}, { threshold: 0.4 });
+sections.forEach(id => { const el = document.getElementById(id); if(el) io.observe(el); });
+
+// ══════════════════════════════
+// COVER WAVE
+// ══════════════════════════════
+const cwc = document.getElementById('coverWaveCanvas');
+const cwCtx = cwc.getContext('2d');
+function resizeCW() { cwc.width = cwc.offsetWidth * devicePixelRatio; cwc.height = 160 * devicePixelRatio; cwCtx.scale(devicePixelRatio, devicePixelRatio); }
+window.addEventListener('resize', resizeCW); resizeCW();
+function drawCoverWave(ts) {
+  const W = cwc.offsetWidth, H = 160;
+  cwCtx.clearRect(0,0,W,H);
+  const t = ts/1000;
+  for (let w = 0; w < 3; w++) {
+    cwCtx.beginPath();
+    for (let x = 0; x <= W; x++) {
+      const y = H*0.5 + Math.sin((x/W)*4*Math.PI + t*(0.6+w*0.3) + w*1.2)*28*(1-w*0.25);
+      x===0 ? cwCtx.moveTo(x,y) : cwCtx.lineTo(x,y);
+    }
+    const g = cwCtx.createLinearGradient(0,0,W,0);
+    const cols = [['rgba(53,212,255,','rgba(255,53,120,'],['rgba(184,255,53,','rgba(53,212,255,'],['rgba(255,210,53,','rgba(184,255,53,']];
+    g.addColorStop(0, cols[w][0]+(0.4-w*0.1)+')'); g.addColorStop(1, cols[w][1]+(0.3-w*0.1)+')');
+    cwCtx.strokeStyle = g; cwCtx.lineWidth = 2-w*0.4; cwCtx.stroke();
+  }
+  requestAnimationFrame(drawCoverWave);
+}
+requestAnimationFrame(drawCoverWave);
+
+// ══════════════════════════════
+// SIM 01 — DOPPLER WAVE
+// ══════════════════════════════
+const dwCanvas = document.getElementById('dopplerWaveCanvas');
+const dwCtx = dwCanvas.getContext('2d');
+let dwState = { vs:120, fs:300, c:340, running:true };
+let dwWaves = [], dwSrcX = 0, dwTimer = 0, dwLast = null;
+
+function updateDopplerSim() {
+  dwState.vs = +document.getElementById('vsSlider').value;
+  dwState.fs = +document.getElementById('fsSlider').value;
+  dwState.c  = +document.getElementById('cSlider').value;
+  document.getElementById('vsVal').textContent = dwState.vs + ' m/s';
+  document.getElementById('fsVal').textContent = dwState.fs + ' Hz';
+  document.getElementById('cVal').textContent  = dwState.c  + ' m/s';
+  const m = Math.abs(dwState.vs)/dwState.c;
+  const d = dwState.c - dwState.vs;
+  const fp = Math.abs(d) < 1 ? '∞' : Math.round(dwState.fs * dwState.c / d);
+  document.getElementById('fpLive').textContent  = fp + ' Hz';
+  document.getElementById('machLive').textContent = m.toFixed(2);
+  document.getElementById('lambdaLive').textContent = (dwState.c/dwState.fs).toFixed(2) + ' m';
+  const shiftEl = document.getElementById('shiftLive');
+  if (m >= 1) { shiftEl.textContent='💥 BOOM'; shiftEl.style.color='var(--rose)'; }
+  else if (fp !== '∞' && fp > dwState.fs+5) { shiftEl.textContent='🔵 Blueshift'; shiftEl.style.color='var(--cyan)'; }
+  else if (fp !== '∞' && fp < dwState.fs-5) { shiftEl.textContent='🔴 Redshift'; shiftEl.style.color='var(--rose)'; }
+  else { shiftEl.textContent='⚪ Neutro'; shiftEl.style.color='var(--text-mid)'; }
+}
+function toggleDopplerPause() {
+  dwState.running = !dwState.running;
+  document.getElementById('pauseBtn').textContent = dwState.running ? '⏸ Pausar' : '▶ Reanudar';
+}
+function resetDopplerSim() { dwWaves=[]; dwSrcX=0; dwTimer=0; }
+
+function resizeDW() {
+  dwCanvas.width = dwCanvas.offsetWidth * devicePixelRatio;
+  dwCanvas.height = 240 * devicePixelRatio;
+  dwCanvas.style.height = '240px';
+  dwCtx.scale(devicePixelRatio, devicePixelRatio);
+}
+window.addEventListener('resize', resizeDW); resizeDW();
+
+function drawDopplerWave(ts) {
+  if (!dwLast) dwLast = ts;
+  const dt = Math.min((ts-dwLast)/1000, 0.05); dwLast = ts;
+  const W = dwCanvas.offsetWidth, H = 240;
+  const cx = W/2, cy = H/2, sc = 0.38;
+  dwCtx.clearRect(0,0,W,H);
+  dwCtx.fillStyle='#080b12'; dwCtx.fillRect(0,0,W,H);
+  for (let r=40;r<Math.max(W,H)*1.5;r+=50) {
+    dwCtx.beginPath(); dwCtx.arc(cx,cy,r,0,Math.PI*2);
+    dwCtx.strokeStyle='rgba(53,212,255,0.04)'; dwCtx.lineWidth=1; dwCtx.stroke();
+  }
+  dwCtx.strokeStyle='rgba(255,255,255,0.05)'; dwCtx.lineWidth=1;
+  dwCtx.beginPath(); dwCtx.moveTo(0,cy); dwCtx.lineTo(W,cy); dwCtx.stroke();
+  dwCtx.beginPath(); dwCtx.moveTo(cx,0); dwCtx.lineTo(cx,H); dwCtx.stroke();
+
+  if (dwState.running) {
+    dwSrcX += dwState.vs * dt * sc;
+    if (dwSrcX > W*0.55) dwSrcX = -W*0.55;
+    if (dwSrcX < -W*0.55) dwSrcX = W*0.55;
+    dwTimer += dt;
+    const period = 1/Math.max(dwState.fs,1)*160;
+    if (dwTimer > period) { dwTimer=0; dwWaves.push({x:dwSrcX,r:0}); if(dwWaves.length>80)dwWaves.shift(); }
+  }
+  const spd = dwState.c * dt * sc;
+  dwWaves = dwWaves.filter(w=>w.r<Math.max(W,H)*1.3);
+  const mach = Math.abs(dwState.vs)/dwState.c;
+  dwWaves.forEach(w=>{
+    w.r += spd;
+    const alpha = Math.max(0, 0.6-w.r/300);
+    const col = dwState.vs>=0 ? `rgba(53,212,255,${alpha})` : `rgba(255,53,120,${alpha})`;
+    dwCtx.beginPath(); dwCtx.arc(cx+w.x,cy,w.r,0,Math.PI*2);
+    dwCtx.strokeStyle=col; dwCtx.lineWidth=mach>=1?2:1.5; dwCtx.stroke();
+  });
+  if (mach>=1 && dwWaves.length>0) {
+    const st=Math.min(1,1/mach), th=Math.asin(st);
+    const sx=cx+dwSrcX, cl=500, dy2=cl*Math.tan(th), dir=dwState.vs>=0?-1:1;
+    dwCtx.beginPath(); dwCtx.moveTo(sx,cy); dwCtx.lineTo(sx+dir*cl,cy-dy2);
+    dwCtx.moveTo(sx,cy); dwCtx.lineTo(sx+dir*cl,cy+dy2);
+    dwCtx.strokeStyle='rgba(255,53,120,0.7)'; dwCtx.lineWidth=2.5; dwCtx.stroke();
+  }
+  const sx2=cx+dwSrcX;
+  dwCtx.font='18px serif'; dwCtx.textAlign='center';
+  dwCtx.fillText(mach>=1?'✈':'📍', sx2, cy+7);
+  dwCtx.font='bold 9px DM Mono,monospace'; dwCtx.fillStyle='#ffd235';
+  dwCtx.fillText('FUENTE', sx2, cy-22);
+  const obsX=cx+160;
+  dwCtx.beginPath(); dwCtx.arc(obsX,cy,18,0,Math.PI*2);
+  dwCtx.strokeStyle='rgba(184,255,53,0.4)'; dwCtx.lineWidth=1.5; dwCtx.setLineDash([4,4]); dwCtx.stroke(); dwCtx.setLineDash([]);
+  dwCtx.font='18px serif'; dwCtx.fillText('👂',obsX,cy+7);
+  dwCtx.font='bold 9px DM Mono,monospace'; dwCtx.fillStyle='rgba(184,255,53,0.7)'; dwCtx.fillText('OBS.',obsX,cy-26);
+  requestAnimationFrame(drawDopplerWave);
+}
+requestAnimationFrame(drawDopplerWave);
+updateDopplerSim();
+
+// ══════════════════════════════
+// SIM 02 — COMPRESSION WAVES
+// ══════════════════════════════
+const fwCanvas = document.getElementById('frontWave');
+const bwCanvas = document.getElementById('backWave');
+const fwCtx = fwCanvas.getContext('2d');
+const bwCtx = bwCanvas.getContext('2d');
+let compState = { vs:100, fs:300 };
+
+function updateCompSim() {
+  compState.vs = +document.getElementById('compVsSlider').value;
+  compState.fs = +document.getElementById('compFsSlider').value;
+  document.getElementById('compVsVal').textContent = compState.vs + ' m/s';
+  document.getElementById('compFsVal').textContent = compState.fs + ' Hz';
+  const c=340, vs=compState.vs, fs=compState.fs;
+  const ff = Math.round(fs*c/(c-vs));
+  const fb = Math.round(fs*c/(c+vs));
+  document.getElementById('fFront').textContent = ff + ' Hz';
+  document.getElementById('fBack').textContent  = fb + ' Hz';
+  document.getElementById('fDelta').textContent = (ff-fb) + ' Hz';
+}
+
+function drawCompWaves(ts) {
+  const t = ts/1000;
+  const c=340, vs=compState.vs, fs=compState.fs;
+  const lambdaFront = (c-vs)/fs;
+  const lambdaBack  = (c+vs)/fs;
+  const drawWave = (ctx, lambda, color) => {
+    const W=ctx.canvas.width/devicePixelRatio, H=70;
+    ctx.clearRect(0,0,W*devicePixelRatio,H*devicePixelRatio);
+    ctx.beginPath();
+    for(let x=0;x<=W;x++) {
+      const y = H/2 + 22*Math.sin(x/lambda*2.5 - t*fs*0.06);
+      x===0?ctx.moveTo(x,y):ctx.lineTo(x,y);
+    }
+    ctx.strokeStyle=color; ctx.lineWidth=2.5; ctx.stroke();
+  };
+  drawWave(fwCtx,'rgba(184,255,53,0.9)', lambdaFront*0.5+0.5);
+  drawWave(bwCtx,'rgba(255,53,120,0.9)', lambdaBack*0.35+0.5);
+  requestAnimationFrame(drawCompWaves);
+}
+requestAnimationFrame(drawCompWaves);
+updateCompSim();
+
+// ══════════════════════════════
+// CALC
+// ══════════════════════════════
+function updateCalc() {
+  const fs=+document.getElementById('calcFs').value;
+  const vs=+document.getElementById('calcVs').value;
+  const vo=+document.getElementById('calcVo').value;
+  const c =+document.getElementById('calcC').value;
+  document.getElementById('calcFsV').textContent=fs+' Hz';
+  document.getElementById('calcVsV').textContent=vs+' m/s';
+  document.getElementById('calcVoV').textContent=vo+' m/s';
+  document.getElementById('calcCV').textContent =c+' m/s';
+  const d = c-vs;
+  const fp = Math.abs(d)<1 ? Infinity : fs*(c+vo)/d;
+  document.getElementById('calcFpOut').textContent = isFinite(fp)?Math.round(fp)+'':'∞';
+  document.getElementById('calcMachOut').textContent = (Math.abs(vs)/c).toFixed(2);
+  document.getElementById('calcLambdaOut').textContent = (c/fs).toFixed(2);
+  const se = document.getElementById('calcShiftOut');
+  const m=Math.abs(vs)/c;
+  if(m>=1){se.textContent='💥 BOOM';se.style.color='var(--rose)';}
+  else if(isFinite(fp)&&fp>fs+5){se.textContent='🔵 Blue';se.style.color='var(--cyan)';}
+  else if(isFinite(fp)&&fp<fs-5){se.textContent='🔴 Red';se.style.color='var(--rose)';}
+  else{se.textContent='⚪ Neutro';se.style.color='var(--text-mid)';}
+  document.getElementById('calcFormula').textContent=
+    `f′ = ${fs} · (${c} + ${vo}) / (${c} − ${vs}) = ${isFinite(fp)?Math.round(fp):'∞'} Hz`;
+}
+updateCalc();
+
+// ══════════════════════════════
+// SIM MACH
+// ══════════════════════════════
+const machCanvas = document.getElementById('machCanvas');
+const mCtx = machCanvas.getContext('2d');
+let machState = { vs:200, c:340 };
+let mWaves=[], mSrcX=0, mTime=0, mLast=null;
+
+function updateMachSim() {
+  machState.vs=+document.getElementById('machVs').value;
+  machState.c =+document.getElementById('machC').value;
+  document.getElementById('machVsVal').textContent=machState.vs+' m/s';
+  document.getElementById('machCVal').textContent=machState.c+' m/s';
+  const m=(machState.vs/machState.c).toFixed(2);
+  const el=document.getElementById('machDisplay');
+  el.textContent='M = '+m;
+  el.style.color=parseFloat(m)>=1?'var(--rose)':'var(--amber)';
+}
+
+function resizeMach() {
+  machCanvas.width=machCanvas.offsetWidth*devicePixelRatio;
+  machCanvas.height=280*devicePixelRatio;
+  machCanvas.style.height='280px';
+  mCtx.scale(devicePixelRatio,devicePixelRatio);
+}
+window.addEventListener('resize',resizeMach); resizeMach();
+
+function drawMach(ts) {
+  if(!mLast) mLast=ts;
+  const dt=Math.min((ts-mLast)/1000,0.05); mLast=ts;
+  const W=machCanvas.offsetWidth, H=280;
+  const cx=W/2, cy=H/2, sc=0.33;
+  mCtx.clearRect(0,0,W,H);
+  mCtx.fillStyle='#080b12'; mCtx.fillRect(0,0,W,H);
+  for(let r=40;r<Math.max(W,H)*1.5;r+=50){
+    mCtx.beginPath(); mCtx.arc(cx,cy,r,0,Math.PI*2);
+    mCtx.strokeStyle='rgba(255,210,53,0.04)'; mCtx.lineWidth=1; mCtx.stroke();
+  }
+  mCtx.strokeStyle='rgba(255,255,255,0.05)'; mCtx.lineWidth=1;
+  mCtx.beginPath(); mCtx.moveTo(0,cy); mCtx.lineTo(W,cy); mCtx.stroke();
+
+  mSrcX += machState.vs*dt*sc;
+  if(mSrcX>W*0.55){mSrcX=-W*0.55; mWaves=[];}
+  mTime+=dt;
+  const p2=200/Math.max(machState.vs,50)*0.8;
+  if(mTime>p2){mTime=0; mWaves.push({x:mSrcX,r:0}); if(mWaves.length>60)mWaves.shift();}
+  const spd2=machState.c*dt*sc;
+  mWaves=mWaves.filter(w=>w.r<W*1.2);
+  const mach=machState.vs/machState.c;
+  mWaves.forEach(w=>{
+    w.r+=spd2;
+    const a=Math.max(0,0.55-w.r/260);
+    mCtx.beginPath(); mCtx.arc(cx+w.x,cy,w.r,0,Math.PI*2);
+    mCtx.strokeStyle=mach>=1?`rgba(255,53,120,${a})`:`rgba(53,212,255,${a})`;
+    mCtx.lineWidth=1.5; mCtx.stroke();
+  });
+  if(mach>=1&&mWaves.length>0){
+    const st=Math.min(1,1/mach), th=Math.asin(st);
+    const sx=cx+mSrcX, cl=500, dy2=cl*Math.tan(th);
+    mCtx.beginPath(); mCtx.moveTo(sx,cy); mCtx.lineTo(sx-cl,cy-dy2);
+    mCtx.moveTo(sx,cy); mCtx.lineTo(sx-cl,cy+dy2);
+    mCtx.strokeStyle='rgba(255,53,120,0.7)'; mCtx.lineWidth=2.5; mCtx.stroke();
+    mCtx.beginPath(); mCtx.moveTo(sx,cy); mCtx.lineTo(sx-cl,cy-dy2); mCtx.lineTo(sx-cl,cy+dy2); mCtx.closePath();
+    mCtx.fillStyle='rgba(255,53,120,0.05)'; mCtx.fill();
+    const angDeg=(Math.asin(st)*180/Math.PI).toFixed(1);
+    mCtx.font='bold 11px DM Mono,monospace'; mCtx.fillStyle='rgba(255,53,120,0.85)'; mCtx.textAlign='left';
+    mCtx.fillText('θ = '+angDeg+'°', cx+mSrcX-cl*0.45, cy-dy2*0.5-10);
+  }
+  const sx2=cx+mSrcX;
+  mCtx.font='20px serif'; mCtx.textAlign='center'; mCtx.fillText(mach>=1?'✈':'📍',sx2,cy+7);
+  mCtx.font='bold 9px DM Mono,monospace'; mCtx.fillStyle='#ffd235'; mCtx.fillText(machState.vs+' m/s',sx2,cy-20);
+  const ms='M = '+mach.toFixed(2);
+  mCtx.font='bold 14px DM Mono,monospace'; mCtx.fillStyle=mach>=1?'#ff3578':'#ffd235'; mCtx.textAlign='right';
+  mCtx.fillText(ms,W-16,24);
+  requestAnimationFrame(drawMach);
+}
+requestAnimationFrame(drawMach);
+updateMachSim();
+
+// ══════════════════════════════
+// QUIZ
+// ══════════════════════════════
+const quizData = [
+  { q:'¿Qué describe el Efecto Doppler?',
+    opts:['La velocidad de la luz en el vacío','El cambio aparente de frecuencia por movimiento relativo entre fuente y receptor','La formación de nodos en una cuerda','La amplitud de una onda sonora'],
+    ans:1, fb:'¡Correcto! El Efecto Doppler describe cómo la frecuencia percibida cambia cuando hay movimiento relativo entre fuente y receptor.' },
+  { q:'Cuando una ambulancia se aleja a 30 m/s, ¿qué ocurre con la frecuencia de su sirena?',
+    opts:['Aumenta','Permanece igual','Disminuye','Se duplica'],
+    ans:2, fb:'¡Bien! Cuando la fuente se aleja, las ondas se estiran y la frecuencia percibida disminuye (redshift).' },
+  { q:'¿Cuándo se produce el boom sónico?',
+    opts:['Cuando M = 0.5','Cuando M = 1','Cuando la fuente supera Mach 1 (M > 1)','Solo cuando el observador se mueve'],
+    ans:2, fb:'¡Exacto! El boom sónico ocurre cuando la fuente supera la velocidad del sonido y las ondas se acumulan en el frente del cono de Mach.' },
+  { q:'Si f’ = fₛ · c / (c − vₛ) y vₛ = c/2, ¿cuánto vale f’?',
+    opts:['fₛ / 2','fₛ','2 · fₛ','3 · fₛ'],
+    ans:2, fb:'¡Correcto! f’ = fₛ · c / (c − c/2) = fₛ · c / (c/2) = 2fₛ.' },
+  { q:'¿Qué es el redshift galáctico?',
+    opts:['El brillo rojo de las estrellas','El corrimiento hacia frecuencias menores de la luz de galaxias que se alejan','La temperatura superficial de estrellas rojas','El ciclo de vida de una estrella gigante roja'],
+    ans:1, fb:'¡Exacto! El redshift galáctico es la disminución de frecuencia (corrimiento al rojo) de la luz de galaxias que se alejan, evidencia de la expansión del universo.' },
+];
+let currentQ=0, answered=false;
+function renderQuiz() {
+  const q=quizData[currentQ];
+  const letters=['A','B','C','D'];
+  const progress=quizData.map((_,i)=>
+    `<div style="width:28px;height:3px;border-radius:3px;background:${i<currentQ?'var(--cyan)':i===currentQ?'rgba(53,212,255,0.35)':'rgba(255,255,255,0.08)'}"></div>`
+  ).join('');
+  document.getElementById('quizContent').innerHTML=`
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1.5rem;">
+      <span style="font-family:var(--font-mono);font-size:0.6rem;color:var(--text-dim);letter-spacing:0.14em;">PREGUNTA ${currentQ+1} / ${quizData.length}</span>
+      <div style="display:flex;gap:5px;">${progress}</div>
+    </div>
+    <div class="quiz-q">${q.q}</div>
+    <div class="quiz-opts">${q.opts.map((o,i)=>`<button class="quiz-opt" onclick="selectAnswer(${i})"><span class="opt-badge">${letters[i]}</span>${o}</button>`).join('')}</div>
+    <div class="quiz-fb" id="qfb"></div>
+    <div style="display:flex;justify-content:flex-end;margin-top:1rem;">
+      <button class="btn btn-ghost" id="nextBtn" style="display:none" onclick="nextQuestion()">Siguiente →</button>
+    </div>`;
+  answered=false;
+}
+window.selectAnswer=function(i){
+  if(answered)return; answered=true;
+  const q=quizData[currentQ];
+  const opts=document.querySelectorAll('.quiz-opt');
+  const fb=document.getElementById('qfb');
+  opts.forEach((o,j)=>{ if(j===q.ans)o.classList.add('correct'); else if(j===i&&i!==q.ans)o.classList.add('wrong'); o.onclick=null; });
+  fb.className=i===q.ans?'quiz-fb ok show':'quiz-fb fail show';
+  fb.textContent=i===q.ans?'✓ '+q.fb:'✗ Respuesta incorrecta. '+q.fb;
+  const nb=document.getElementById('nextBtn'); if(nb)nb.style.display='block';
+};
+window.nextQuestion=function(){ currentQ=(currentQ+1)%quizData.length; renderQuiz(); };
+renderQuiz();
+
+// ══════════════════════════════
+// SCROLL REVEAL
+// ══════════════════════════════
+const revealObs = new IntersectionObserver(entries => {
+  entries.forEach(e => { if(e.isIntersecting) e.target.classList.add('visible'); });
+}, { threshold: 0.1 });
+document.querySelectorAll('.reveal').forEach(el => revealObs.observe(el));
+</script>
+</body>
+</html>
